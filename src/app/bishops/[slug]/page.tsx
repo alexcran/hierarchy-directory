@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     isCardinal,
     currentRole: currentAsgn?.role ?? null,
     riteType: bishop.rite.type,
-    hasEpiscopalConsecration: bishop.consecrations.length > 0,
+    hasEpiscopalConsecration: bishop.consecrations.some(c => c.date <= new Date()),
     isLaicized: laicized,
   })
 
@@ -389,16 +389,18 @@ export default async function BishopDetailPage({ params }: { params: { slug: str
   const laicized = isLaicized(bishop)
   const isCardinal = isCurrentCardinal(bishop) && !laicized
 
+  const hasPastCons = bishop.consecrations.some(c => c.date <= new Date())
+  const isPriestElect = isElectRole(currentAsgn?.role) && !hasPastCons
   const soa = computeStyleOfAddress({
     styleOfAddress: bishop.styleOfAddress,
     isCardinal,
     currentRole: currentAsgn?.role ?? null,
     riteType: bishop.rite.type,
-    hasEpiscopalConsecration: bishop.consecrations.length > 0,
+    hasEpiscopalConsecration: hasPastCons,
     isLaicized: laicized,
   })
   const soaColor = getStyleOfAddressColor(soa)
-  const stripeColor = laicized ? '#1A1714' : isCardinal ? '#C41E3A' : '#007A00'
+  const stripeColor = laicized ? '#1A1714' : isCardinal ? '#C41E3A' : isPriestElect ? '#1A1714' : '#007A00'
 
   const currentSeeName = currentAsgn
     ? formatSeeName(currentAsgn.see.name, currentAsgn.see.seeType, currentAsgn.see.namePrefixOverride)
@@ -577,6 +579,7 @@ export default async function BishopDetailPage({ params }: { params: { slug: str
                 : null,
               isCardinal: pCurrentCardinal && !pLaicized,
               isLaicized: pLaicized,
+              isPriestElect: false,
               status: cardStatus,
               statusLabel: cardStatusLabel,
               episcopalConsecrationDate: null,

@@ -27,7 +27,8 @@ const detailInclude = {
           dateOfBirth: true,
           laicizedDate: true,
           laicizationReason: true,
-          cardinalate: { select: { id: true, dateEnded: true } },
+          cardinalate: { select: { id: true, dateCreated: true, dateEnded: true } },
+          consecrations: { take: 1, select: { date: true } },
         },
       },
     },
@@ -76,6 +77,7 @@ export interface PersonStub {
   portraitUrl: string | null
   isCardinal: boolean
   isLaicized: boolean
+  isPriestElect: boolean
 }
 
 export interface LeadershipEntry extends PersonStub {
@@ -144,17 +146,19 @@ function toPersonStub(p: {
   portraitUrl: string | null
   laicizedDate?: Date | null
   laicizationReason?: string | null
-  cardinalate: { id: string; dateEnded?: Date | null } | null
-}, honorificLabel = 'Most Rev.'): PersonStub {
+  cardinalate: { id: string; dateCreated?: Date | null; dateEnded?: Date | null } | null
+  consecrations?: { date: Date }[] | null
+}, honorificLabel = 'Most Rev.', isPriestElect = false): PersonStub {
   const laicized = isLaicized(p)
   const currentCardinal = isCurrentCardinal(p)
   return {
-    id:          p.id,
-    slug:        p.slug,
-    displayName: formatName(p, { isCardinal: currentCardinal && !laicized, honorificLabel: laicized ? null : honorificLabel }),
-    portraitUrl: p.portraitUrl,
-    isCardinal:  currentCardinal && !laicized,
-    isLaicized:  laicized,
+    id:            p.id,
+    slug:          p.slug,
+    displayName:   formatName(p, { isCardinal: currentCardinal && !laicized, honorificLabel: laicized ? null : isPriestElect ? null : honorificLabel }),
+    portraitUrl:   p.portraitUrl,
+    isCardinal:    currentCardinal && !laicized,
+    isLaicized:    laicized,
+    isPriestElect,
   }
 }
 
@@ -175,13 +179,17 @@ export async function getDioceseBySlug(slug: string): Promise<DioceseDetail | nu
 
   const currentLeadership: LeadershipEntry[] = see.assignments
     .filter((a) => a.isCurrent)
-    .map((a) => ({
-      ...toPersonStub(a.person, isElectRole(a.role) ? 'Rev.' : 'Most Rev.'),
-      role:         a.role,
-      assignmentId: a.id,
-      startDate:    a.startDate,
-      endDate:      a.endDate,
-    }))
+    .map((a) => {
+      const hasPastCons = a.person.consecrations?.some(c => c.date <= new Date()) ?? false
+      const isPriestElect = isElectRole(a.role) && !hasPastCons
+      return {
+        ...toPersonStub(a.person, 'Most Rev.', isPriestElect),
+        role:         a.role,
+        assignmentId: a.id,
+        startDate:    a.startDate,
+        endDate:      a.endDate,
+      }
+    })
     .sort((a, b) => (ROLE_ORDER[a.role] ?? 99) - (ROLE_ORDER[b.role] ?? 99))
 
   const succession: SuccessionEntry[] = see.assignments.map((a) => ({

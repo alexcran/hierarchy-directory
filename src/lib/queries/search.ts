@@ -1,8 +1,7 @@
 import prisma from '@/lib/prisma'
 import { formatSeeName } from '@/lib/utils/formatSeeName'
-import { formatName } from '@/lib/utils/formatName'
 import { buildPersonNameSearchWhere } from '@/lib/utils/personSearch'
-import { isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
+import { getDisplayName, getDisplayStatus, type PersonDisplayInput } from '@/lib/utils/bishopDisplay'
 
 export interface SearchBishopResult {
   id: string
@@ -12,6 +11,7 @@ export interface SearchBishopResult {
   portraitUrl: string | null
   isCardinal: boolean
   isLaicized: boolean
+  isPriestElect: boolean
 }
 
 export interface SearchDioceseResult {
@@ -44,7 +44,13 @@ export async function typeaheadSearch(query: string): Promise<TypeaheadResult> {
         portraitUrl: true,
         laicizedDate: true,
         laicizationReason: true,
-        cardinalate: { select: { id: true, dateEnded: true } },
+        cardinalate: { select: { id: true, dateCreated: true, dateEnded: true } },
+        consecrations: {
+          where: { date: { lte: new Date() } },
+          orderBy: { date: 'asc' },
+          select: { date: true },
+          take: 1,
+        },
         assignments: {
           where: { isCurrent: true },
           include: { see: { select: { name: true, seeType: true, namePrefixOverride: true } } },
@@ -71,19 +77,30 @@ export async function typeaheadSearch(query: string): Promise<TypeaheadResult> {
 
   const bishops: SearchBishopResult[] = persons.map((p) => {
     const asgn = p.assignments[0] ?? null
-    const laicized = isLaicized(p)
-    const currentCardinal = isCurrentCardinal(p)
     const title = asgn
       ? formatSeeName(asgn.see.name, asgn.see.seeType, asgn.see.namePrefixOverride)
       : null
+    const displayInput: PersonDisplayInput = {
+      firstName: p.firstName,
+      middleName: p.middleName,
+      lastName: p.lastName,
+      suffix: p.suffix,
+      religiousOrder: p.religiousOrder,
+      laicizedDate: p.laicizedDate,
+      cardinalate: p.cardinalate,
+      currentRole: asgn?.role ?? null,
+      firstConsecrationDate: p.consecrations[0]?.date ?? null,
+    }
+    const status = getDisplayStatus(displayInput)
     return {
-      id:          p.id,
-      slug:        p.slug,
-      name:        formatName(p, { isCardinal: currentCardinal && !laicized, honorificLabel: laicized ? null : 'Most Rev.' }),
+      id:           p.id,
+      slug:         p.slug,
+      name:         getDisplayName(displayInput),
       title,
-      portraitUrl: p.portraitUrl,
-      isCardinal:  currentCardinal && !laicized,
-      isLaicized:  laicized,
+      portraitUrl:  p.portraitUrl,
+      isCardinal:   status === 'cardinal',
+      isLaicized:   status === 'laicized',
+      isPriestElect: status === 'priest_elect',
     }
   })
 

@@ -8,11 +8,11 @@ export function formatRoleTitle(role: string, seeName: string): string {
     case 'auxiliary':
       return 'Auxiliary Bishop'
     case 'bishop_elect':
-      return `Bishop-elect of ${seeName}`
+      return 'Bishop-elect'
     case 'archbishop_elect':
-      return `Archbishop-elect of ${seeName}`
+      return 'Archbishop-elect'
     case 'auxiliary_bishop_elect':
-      return `Auxiliary Bishop-elect of ${seeName}`
+      return 'Auxiliary Bishop-elect'
     case 'coadjutor':
       if (seeName.startsWith('Archdiocese')) return 'Coadjutor Archbishop'
       return 'Coadjutor Bishop'
@@ -53,8 +53,4 @@ export function formatRoleTitle(role: string, seeName: string): string {
     default:
       return role.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
   }
-}
-
-export function getRankColor(isCardinal: boolean): string {
-  return isCardinal ? '#C41E3A' : '#007A00'
 }

@@ -237,7 +237,7 @@ const listInclude = {
     orderBy: [{ startDate: 'desc' }, { installedDate: 'desc' }] as Prisma.AssignmentOrderByWithRelationInput[],
     take: 5,
   },
-  cardinalate: { select: { id: true, dateEnded: true } },
+  cardinalate: { select: { id: true, dateCreated: true, dateEnded: true } },
   consecrations: {
     orderBy: { date: 'asc' } as Prisma.EpiscopalConsecrationOrderByWithRelationInput,
     take: 1,
@@ -273,6 +273,7 @@ export interface BishopListItem {
     seeName: string
   } | null
   isCardinal: boolean
+  isPriestElect: boolean
   status: 'active' | 'resignation_pending' | 'retired' | 'deceased'
   statusLabel: string
   episcopalConsecrationDate: string | null
@@ -322,8 +323,9 @@ function toListItem(p: ListRaw): BishopListItem {
   const isCardinal = isCurrentCardinal(p)
   const laicized = isLaicized(p)
   const status = getBishopStatus(p)
-  const hasEpiscopalConsecration = !!cons
-  const honorificLabel = laicized ? null : isElectRole(asgn?.role) && !hasEpiscopalConsecration ? 'Rev.' : 'Most Rev.'
+  const hasEpiscopalConsecration = !!(cons && cons.date <= new Date())
+  const isPriestElect = isElectRole(asgn?.role) && !hasEpiscopalConsecration
+  const honorificLabel = laicized ? null : isPriestElect ? null : 'Most Rev.'
   return {
     id:            p.id,
     slug:          p.slug,
@@ -355,6 +357,7 @@ function toListItem(p: ListRaw): BishopListItem {
         }
       : null,
     isCardinal: isCardinal && !laicized,
+    isPriestElect,
     status,
     statusLabel: statusLabel(status),
     episcopalConsecrationDate: cons ? cons.date.toISOString().slice(0, 10) : null,
@@ -587,7 +590,9 @@ export async function getBishopBySlug(slug: string): Promise<BishopDetail | null
   if (!person) return null
   const currentAssignment = person.assignments.find(a => a.isCurrent && a.role !== 'apostolic_administrator') ?? null
   const laicized = isLaicized(person)
-  const honorificLabel = laicized ? null : isElectRole(currentAssignment?.role) && person.consecrations.length === 0 ? 'Rev.' : 'Most Rev.'
+  const hasPastCons = person.consecrations.some(c => c.date <= new Date())
+  const isPriestElect = isElectRole(currentAssignment?.role) && !hasPastCons
+  const honorificLabel = laicized ? null : isPriestElect ? null : 'Most Rev.'
   return { ...person, displayName: formatName(person, { isCardinal: isCurrentCardinal(person) && !laicized, honorificLabel }) }
 }
 

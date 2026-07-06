@@ -8,7 +8,6 @@ import { formatName } from '@/lib/utils/formatName'
 import { formatRoleTitle } from '@/lib/utils/formatTitle'
 import { getStyleOfAddressColor } from '@/lib/utils/styleOfAddress'
 import { getInitials } from '@/lib/utils/getInitials'
-import { isElectRole } from '@/lib/utils/roles'
 import type { BishopListItem } from '@/lib/queries/bishops'
 
 interface BishopCardProps {
@@ -22,7 +21,7 @@ export function BishopCard({ bishop, priority, showStatus = false }: BishopCardP
   const router = useRouter()
   const selected = isSelected(bishop.id)
 
-  const stripeColor = bishop.isLaicized ? '#1A1714' : bishop.isCardinal ? '#C41E3A' : '#007A00'
+  const stripeColor = bishop.isLaicized ? '#1A1714' : bishop.isCardinal ? '#C41E3A' : bishop.isPriestElect ? '#1A1714' : '#007A00'
   const soaColor = getStyleOfAddressColor(bishop.styleOfAddress)
   const cardName = formatName(bishop, { honorific: false })
   const roleTitle = bishop.currentAssignment
@@ -114,7 +113,7 @@ export function BishopCard({ bishop, priority, showStatus = false }: BishopCardP
             </p>
           )}
           {/* Diocese name — text-secondary, wraps freely */}
-          {bishop.currentAssignment && !isElectRole(bishop.currentAssignment.role) && (
+          {bishop.currentAssignment && (
             <p className="font-body text-xs text-text-secondary leading-snug mt-0.5">
               {bishop.currentAssignment.seeName}
             </p>

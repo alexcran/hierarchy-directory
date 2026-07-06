@@ -5,6 +5,7 @@ export interface LaicizationFields {
 
 export interface CardinalateStatusFields {
   cardinalate?: {
+    dateCreated?: Date | string | null
     dateEnded?: Date | string | null
   } | null
 }
@@ -14,7 +15,28 @@ export function isLaicized(person: LaicizationFields): boolean {
 }
 
 export function isCurrentCardinal(person: CardinalateStatusFields): boolean {
-  return !!person.cardinalate && !person.cardinalate.dateEnded
+  if (!person.cardinalate || person.cardinalate.dateEnded) return false
+  if (person.cardinalate.dateCreated) {
+    const d = person.cardinalate.dateCreated instanceof Date
+      ? person.cardinalate.dateCreated
+      : new Date(String(person.cardinalate.dateCreated))
+    if (d > new Date()) return false
+  }
+  return true
+}
+
+export function getRankColor({
+  isLaicized: laicized,
+  isCardinal,
+  isPriestElect,
+}: {
+  isLaicized: boolean
+  isCardinal: boolean
+  isPriestElect: boolean
+}): string {
+  if (laicized || isPriestElect) return '#1A1714'
+  if (isCardinal) return '#C41E3A'
+  return '#007A00'
 }
 
 export function formatLaicizationReason(reason: string | null | undefined): string {

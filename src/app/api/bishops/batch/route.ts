@@ -75,11 +75,14 @@ export async function GET(request: Request) {
       : null
     const con = p.consecrations[0] ?? null
     const ord = p.priesthoodOrdination
+    // A future-dated consecration record means the ceremony hasn't happened yet.
+    const isElect = asgn?.role?.endsWith('_elect') ?? false
+    const hasCurrentConsecration = !!(con?.date && con.date <= new Date())
 
     return {
       id:                   p.id,
       slug:                 p.slug,
-      displayName:          formatName(p, { isCardinal: currentCardinal && !laicized, honorificLabel: laicized ? null : 'Most Rev.' }),
+      displayName:          formatName(p, { isCardinal: currentCardinal && !laicized, honorificLabel: laicized ? null : (isElect && !hasCurrentConsecration) ? null : 'Most Rev.' }),
       firstName:            p.firstName,
       lastName:             p.lastName,
       portraitUrl:          p.portraitUrl,
@@ -92,7 +95,7 @@ export async function GET(request: Request) {
       currentTitle:         asgn ? formatRoleTitle(asgn.role, asgn.role.endsWith('_emeritus') ? '' : seeName ?? '') : null,
       currentSee:           seeName,
       currentSeeSlug:       asgn?.see.slug ?? null,
-      styleOfAddress:       computeStyleOfAddress({ styleOfAddress: p.styleOfAddress, isCardinal: currentCardinal && !laicized, currentRole: asgn?.role ?? null, riteType: p.rite.type, hasEpiscopalConsecration: !!con, isLaicized: laicized }),
+      styleOfAddress:       computeStyleOfAddress({ styleOfAddress: p.styleOfAddress, isCardinal: currentCardinal && !laicized, currentRole: asgn?.role ?? null, riteType: p.rite.type, hasEpiscopalConsecration: hasCurrentConsecration, isLaicized: laicized }),
       // Biographical
       dateOfBirth:          p.dateOfBirth?.toISOString() ?? null,
       placeOfBirth:         p.placeOfBirth,
@@ -107,6 +110,9 @@ export async function GET(request: Request) {
       religiousOrder:       p.religiousOrder?.abbreviation ?? null,
       rite:                 p.rite.name,
       education:            p.education.length > 0 ? p.education.map(e => e.institution).join('; ') : null,
+      // Sorting helpers
+      seeType:              asgn?.see.seeType ?? null,
+      assignmentStartDate:  asgn?.startDate?.toISOString() ?? null,
     }
   })
 

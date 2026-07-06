@@ -19,6 +19,6 @@ export function computeStyleOfAddress(opts: {
 }
 
 export function getStyleOfAddressColor(styleOfAddress: string): string {
-  if (!styleOfAddress) return '#1A1714'
+  if (!styleOfAddress || styleOfAddress === 'Reverend' || styleOfAddress === 'The Reverend') return '#1A1714'
   return styleOfAddress === 'His Eminence' ? '#C41E3A' : '#007A00'
 }

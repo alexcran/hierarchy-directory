@@ -28,6 +28,9 @@ export interface BishopEntry {
   religiousOrder: string | null
   rite: string | null
   education: string | null
+  // Sorting helpers
+  seeType: string | null
+  assignmentStartDate: string | null
 }
 
 export interface DirectoryFields {
@@ -58,6 +61,7 @@ export interface DirectoryConfig {
   fields: DirectoryFields
   gridDensity: 'large' | 'standard' | 'medium' | 'small'
   sort: 'alphabetical' | 'see' | 'seniority' | 'manual'
+  seniorityDirection: 'asc' | 'desc'
   headerEnabled: boolean
   headerTitle: string
   headerSubtitle: string

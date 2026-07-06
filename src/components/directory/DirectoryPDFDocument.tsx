@@ -1,5 +1,6 @@
 import { Document, Page, View, Text, Image, Font, StyleSheet } from '@react-pdf/renderer'
 import type { BishopEntry, DirectoryConfig } from './types'
+import { getRankColor } from '@/lib/utils/personStatus'
 
 Font.register({
   family: 'CormorantGaramond',
@@ -40,8 +41,8 @@ const styles = StyleSheet.create({
   page: {
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 36,
-    paddingTop: 24,
-    paddingBottom: 36,
+    paddingTop: 20,
+    paddingBottom: 30,
     fontFamily: 'PublicSans',
   },
   coverPage: {
@@ -73,7 +74,7 @@ const styles = StyleSheet.create({
     marginVertical: 24,
   },
   documentHeader: {
-    marginBottom: 14,
+    marginBottom: 8,
   },
   documentHeaderTitle: {
     fontFamily: 'CormorantGaramond',
@@ -110,11 +111,11 @@ const styles = StyleSheet.create({
     objectPosition: 'center top',
   },
   portraitFrame: {
-    marginBottom: 6,
+    marginBottom: 4,
     overflow: 'hidden',
   },
   portraitRankBar: {
-    height: 4,
+    height: 3,
   },
   initialsContainer: {
     backgroundColor: COLORS.surface,
@@ -155,7 +156,7 @@ const styles = StyleSheet.create({
   // Footer
   footer: {
     position: 'absolute',
-    bottom: 10,
+    bottom: 8,
     left: 36,
     right: 36,
     flexDirection: 'row',
@@ -164,7 +165,7 @@ const styles = StyleSheet.create({
   },
   footerRule: {
     position: 'absolute',
-    bottom: 30,
+    bottom: 26,
     left: 36,
     right: 36,
     height: 1,
@@ -213,18 +214,78 @@ function fmtCardinalRank(rank: string | null | undefined): string | null {
   return labels[rank] ?? rank
 }
 
-function sortBishops(bishops: BishopEntry[], sort: DirectoryConfig['sort']): BishopEntry[] {
-  if (sort === 'manual') return bishops
+// Seniority tier (lower number = higher precedence):
+//   0  Cardinals active      4  Diocesan bishops active
+//   1  Cardinals emeritus    5  Diocesan bishops emeritus
+//   2  Archbishops active    6  Auxiliary bishops active
+//   3  Archbishops emeritus  7  Auxiliary bishops emeritus
+//                            8  Bishop-elects (all types)
+function getSeniorityTier(bishop: BishopEntry): number {
+  const role = (bishop.currentRole ?? '').toLowerCase()
+  const isEmeritus = role.endsWith('_emeritus')
+  const isElect    = role.endsWith('_elect')
+
+  // All elects go to the final tier — a future consecration date does not promote them
+  if (isElect) return 8
+
+  // Cardinals: active vs emeritus/retired
+  if (bishop.isCardinal) {
+    return !role || isEmeritus ? 1 : 0
+  }
+
+  // Emeriti — determine which rank they held
+  if (isEmeritus) {
+    if (role === 'archbishop_emeritus') return 3
+    if (role === 'bishop_emeritus') return bishop.seeType === 'archdiocese' ? 3 : 5
+    if (role === 'coadjutor_emeritus') return 5
+    if (role === 'auxiliary_emeritus' || role === 'auxiliary_bishop_emeritus') return 7
+    return 7
+  }
+
+  // Active roles
+  const ARCHBISHOP_ROLES = ['archbishop', 'metropolitan', 'major_archbishop', 'primate', 'apostolic_nuncio', 'patriarch']
+  const DIOCESAN_ROLES   = ['ordinary', 'diocesan_bishop', 'coadjutor', 'apostolic_administrator']
+  const AUXILIARY_ROLES  = ['auxiliary']
+
+  if (ARCHBISHOP_ROLES.includes(role)) return 2
+  if (DIOCESAN_ROLES.includes(role))   return 4
+  if (AUXILIARY_ROLES.includes(role))  return 6
+  return 8
+}
+
+function sortBishops(bishops: BishopEntry[], config: DirectoryConfig): BishopEntry[] {
+  if (config.sort === 'manual') return bishops
   const copy = [...bishops]
-  if (sort === 'alphabetical') {
+  if (config.sort === 'alphabetical') {
     copy.sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
-  } else if (sort === 'see') {
+  } else if (config.sort === 'see') {
     copy.sort((a, b) => (a.currentSee ?? '').localeCompare(b.currentSee ?? ''))
-  } else if (sort === 'seniority') {
+  } else if (config.sort === 'seniority') {
+    const dir = config.seniorityDirection === 'desc' ? -1 : 1
     copy.sort((a, b) => {
-      const da = a.episcopalConsDate ? new Date(a.episcopalConsDate).getTime() : Infinity
-      const db = b.episcopalConsDate ? new Date(b.episcopalConsDate).getTime() : Infinity
-      return da - db
+      const tierA = getSeniorityTier(a)
+      const tierB = getSeniorityTier(b)
+      if (tierA !== tierB) return dir * (tierA - tierB)
+
+      // Bishop-elects: sort by appointment date
+      if (tierA === 8) {
+        const da = a.assignmentStartDate ? new Date(a.assignmentStartDate).getTime() : Infinity
+        const db = b.assignmentStartDate ? new Date(b.assignmentStartDate).getTime() : Infinity
+        if (da !== db) return dir * (da - db)
+      } else {
+        // Everyone else: sort by episcopal consecration date (earliest = most senior)
+        const da = a.episcopalConsDate ? new Date(a.episcopalConsDate).getTime() : Infinity
+        const db = b.episcopalConsDate ? new Date(b.episcopalConsDate).getTime() : Infinity
+        if (da !== db) return dir * (da - db)
+      }
+
+      // Tiebreaker 1: priesthood ordination date
+      const pa = a.priestOrdDate ? new Date(a.priestOrdDate).getTime() : Infinity
+      const pb = b.priestOrdDate ? new Date(b.priestOrdDate).getTime() : Infinity
+      if (pa !== pb) return dir * (pa - pb)
+
+      // Tiebreaker 2: last name
+      return dir * a.lastName.localeCompare(b.lastName)
     })
   }
   return copy
@@ -240,10 +301,17 @@ const DENSITY_COLS: Record<DirectoryConfig['gridDensity'], number> = {
 }
 
 const PORTRAIT_SIZE: Record<DirectoryConfig['gridDensity'], { w: number; h: number }> = {
-  large:   { w: 164, h: 219 },
-  standard:{ w: 132, h: 176 },
-  medium:  { w: 90,  h: 120 },
-  small:   { w: 64,  h: 85 },
+  large:   { w: 155, h: 207 },
+  standard:{ w: 120, h: 160 },
+  medium:  { w: 78,  h: 104 },
+  small:   { w: 55,  h: 73  },
+}
+
+const CELL_PADDING_Y: Record<DirectoryConfig['gridDensity'], number> = {
+  large:    4,
+  standard: 4,
+  medium:   3,
+  small:    2,
 }
 
 const FONT_SIZE: Record<DirectoryConfig['gridDensity'], { name: number; meta: number; small: number }> = {
@@ -268,19 +336,22 @@ function BishopCell({
   const fonts     = FONT_SIZE[config.gridDensity]
   const { fields } = config
   const cellPaddingX = config.gridDensity === 'large' || config.gridDensity === 'standard' ? 0 : 4
-  const cellPaddingY = config.gridDensity === 'large' || config.gridDensity === 'standard' ? 8 : 5
+  const cellPaddingY = CELL_PADDING_Y[config.gridDensity]
   const w = colWidth - cellPaddingX * 2
   const portraitW = Math.min(portrait.w, w)
   const portraitH = Math.round(portraitW * 4 / 3)
-  const rankColor = bishop.isLaicized ? COLORS.black : bishop.isCardinal ? COLORS.scarlet : COLORS.green
+  const isElect = bishop.currentRole?.endsWith('_elect') ?? false
+  const hasCurrentConsecration = !!(bishop.episcopalConsDate && new Date(bishop.episcopalConsDate) <= new Date())
+  const isPriestElect = isElect && !hasCurrentConsecration
+  const rankColor = getRankColor({ isLaicized: bishop.isLaicized ?? false, isCardinal: bishop.isCardinal, isPriestElect })
 
   return (
-    <View wrap={false} style={[
+    <View style={[
       styles.cell,
       { width: colWidth, paddingHorizontal: cellPaddingX, paddingVertical: cellPaddingY },
     ]}>
       {/* Portrait — always shown */}
-      <View style={[styles.portraitFrame, { width: portraitW, height: portraitH + 4 }]}>
+      <View style={[styles.portraitFrame, { width: portraitW, height: portraitH + 3 }]}>
         {bishop.portraitUrl ? (
           // eslint-disable-next-line jsx-a11y/alt-text
           <Image src={bishop.portraitUrl} style={[styles.portrait, { width: portraitW, height: portraitH }]} />
@@ -412,15 +483,15 @@ export function DirectoryPDFDocument({
   generatedDate: string
   logoSrc?: string
 }) {
-  const sorted = sortBishops(bishops, config.sort)
+  const sorted = sortBishops(bishops, config)
   const cols = DENSITY_COLS[config.gridDensity]
   const [pageW] = PAGE_SIZE_MAP[config.pageSize]
   const pagePaddingX = 36
   const GRID_GAP: Record<DirectoryConfig['gridDensity'], { col: number; row: number }> = {
-    large:    { col: 24, row: 16 },
-    standard: { col: 18, row: 12 },
-    medium:   { col: 12, row: 10 },
-    small:    { col: 8,  row: 8  },
+    large:    { col: 24, row: 12 },
+    standard: { col: 18, row: 8  },
+    medium:   { col: 12, row: 8  },
+    small:    { col: 8,  row: 4  },
   }
   const colGap = GRID_GAP[config.gridDensity].col
   const rowGap = GRID_GAP[config.gridDensity].row
@@ -428,16 +499,10 @@ export function DirectoryPDFDocument({
   const colWidth = Math.floor((contentWidth - colGap * (cols - 1)) / cols)
   const footerText = `${config.headerEnabled ? '' : `Created ${generatedDate} · `}Portraits courtesy of their respective copyright holders.`
 
-  const ROWS_PER_PAGE: Record<DirectoryConfig['gridDensity'], number> = {
-    large:    2,
-    standard: 3,
-    medium:   4,
-    small:    5,
-  }
-  const perPage = cols * ROWS_PER_PAGE[config.gridDensity]
-  const pages: BishopEntry[][] = []
-  for (let i = 0; i < sorted.length; i += perPage) {
-    pages.push(sorted.slice(i, i + perPage))
+  // Group sorted bishops into rows of `cols` so each row can be kept atomic.
+  const rows: BishopEntry[][] = []
+  for (let i = 0; i < sorted.length; i += cols) {
+    rows.push(sorted.slice(i, i + cols))
   }
 
   return (
@@ -452,7 +517,6 @@ export function DirectoryPDFDocument({
               <Text style={styles.coverSubtitle}>{config.coverSubtitle}</Text>
             )}
           </View>
-          {/* Cover footer: logo centered, no page number */}
           {logoSrc && (
             <View style={styles.footerCenter}>
               {/* eslint-disable-next-line jsx-a11y/alt-text */}
@@ -462,56 +526,66 @@ export function DirectoryPDFDocument({
         </Page>
       )}
 
-      {/* Bishop grid pages */}
-      {pages.map((pageBishops, pageIdx) => (
-        <Page
-          key={pageIdx}
-          size={PAGE_SIZE_MAP[config.pageSize]}
-          style={[styles.page, { paddingHorizontal: pagePaddingX }]}
-        >
-          {config.headerEnabled && pageIdx === 0 && (
-            <View style={styles.documentHeader}>
-              <Text style={styles.documentHeaderTitle}>{config.headerTitle || 'Selected Bishops'}</Text>
-              {config.headerSubtitle && (
-                <Text style={styles.documentHeaderSubtitle}>{config.headerSubtitle}</Text>
-              )}
-              <Text style={styles.documentHeaderDate}>Created {generatedDate}</Text>
-            </View>
-          )}
-
-          <View style={[styles.grid, { columnGap: colGap, rowGap }]}>
-            {pageBishops.map((bishop) => (
-              <BishopCell
-                key={bishop.id}
-                bishop={bishop}
-                colWidth={colWidth}
-                config={config}
-              />
-            ))}
+      {/* Bishop grid — single Page; React PDF paginates overflow naturally.
+          Each row View has wrap={false} so a row is never split across pages. */}
+      <Page
+        size={PAGE_SIZE_MAP[config.pageSize]}
+        style={[styles.page, { paddingHorizontal: pagePaddingX }]}
+      >
+        {config.headerEnabled && (
+          <View style={styles.documentHeader}>
+            <Text style={styles.documentHeaderTitle}>{config.headerTitle || 'Selected Bishops'}</Text>
+            {config.headerSubtitle && (
+              <Text style={styles.documentHeaderSubtitle}>{config.headerSubtitle}</Text>
+            )}
+            <Text style={styles.documentHeaderDate}>Created {generatedDate}</Text>
           </View>
+        )}
 
-          <View fixed style={[styles.footerRule, { left: pagePaddingX, right: pagePaddingX }]} />
-          <View fixed style={[styles.footer, { left: pagePaddingX, right: pagePaddingX }]}>
-            <View style={styles.footerBrand}>
-              {logoSrc
-                // eslint-disable-next-line jsx-a11y/alt-text
-                ? <Image src={logoSrc} style={{ width: 58 }} />
-                : <Text style={styles.footerText}>hierarchy.directory</Text>
-              }
-              <Text style={[styles.footerText, { color: COLORS.tertiary }]}>{footerText}</Text>
-            </View>
-            <Text
-              style={styles.footerText}
-              render={({ pageNumber, totalPages }) => {
-                const n = config.coverPage ? pageNumber - 1 : pageNumber
-                const t = config.coverPage ? totalPages - 1 : totalPages
-                if (t <= 1) return ''
-                return `Page ${n} of ${t}`
+        <View>
+          {rows.map((rowBishops, rowIdx) => (
+            <View
+              key={rowIdx}
+              wrap={false}
+              style={{
+                flexDirection: 'row',
+                columnGap: colGap,
+                marginBottom: rowIdx < rows.length - 1 ? rowGap : 0,
               }}
-            />
+            >
+              {rowBishops.map((bishop) => (
+                <BishopCell
+                  key={bishop.id}
+                  bishop={bishop}
+                  colWidth={colWidth}
+                  config={config}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+
+        <View fixed style={[styles.footerRule, { left: pagePaddingX, right: pagePaddingX }]} />
+        <View fixed style={[styles.footer, { left: pagePaddingX, right: pagePaddingX }]}>
+          <View style={styles.footerBrand}>
+            {logoSrc
+              // eslint-disable-next-line jsx-a11y/alt-text
+              ? <Image src={logoSrc} style={{ width: 58 }} />
+              : <Text style={styles.footerText}>hierarchy.directory</Text>
+            }
+            <Text style={[styles.footerText, { color: COLORS.tertiary }]}>{footerText}</Text>
           </View>
-        </Page>
-      ))}
+          <Text
+            style={styles.footerText}
+            render={({ pageNumber, totalPages }) => {
+              const n = config.coverPage ? pageNumber - 1 : pageNumber
+              const t = config.coverPage ? totalPages - 1 : totalPages
+              if (t <= 1) return ''
+              return `Page ${n} of ${t}`
+            }}
+          />
+        </View>
+      </Page>
     </Document>
   )
 }
