@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { adminAuthCheck } from '@/lib/admin-auth'
 import { optionalBooleanUpdate, optionalDateUpdate, optionalStringUpdate } from '@/lib/admin/validators'
+import { isSeeTypeLike } from '@/lib/utils/seeTypes'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const { error } = await adminAuthCheck()
@@ -9,11 +10,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   const body = await req.json()
 
+  if ('seeType' in body && typeof body.seeType === 'string' && !isSeeTypeLike(body.seeType)) {
+    return NextResponse.json({ error: `Invalid see type: ${body.seeType}` }, { status: 400 })
+  }
+
   const see = await prisma.see.update({
     where: { id: params.id },
     data: {
       name:               'name'               in body ? (typeof body.name === 'string' ? body.name.trim() : undefined) : undefined,
-      seeType:            'seeType'            in body ? (typeof body.seeType === 'string' ? body.seeType : undefined) : undefined,
+      seeType:            'seeType' in body && typeof body.seeType === 'string' && isSeeTypeLike(body.seeType) ? body.seeType : undefined,
       namePrefixOverride: optionalStringUpdate(body, 'namePrefixOverride'),
       stateRegion:        optionalStringUpdate(body, 'stateRegion'),
       isMetropolitan:     optionalBooleanUpdate(body, 'isMetropolitan'),

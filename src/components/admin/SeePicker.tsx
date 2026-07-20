@@ -1,5 +1,6 @@
 'use client'
 import { useState, useRef, useEffect } from 'react'
+import { SEE_TYPE_OPTIONS } from '@/lib/utils/seeTypes'
 
 interface See { id: string; name: string }
 
@@ -9,19 +10,6 @@ interface Props {
   placeholder?: string
   allowCreate?: boolean
 }
-
-const SEE_TYPES = [
-  'diocese',
-  'archdiocese',
-  'eparchy',
-  'archeparchy',
-  'apostolic_exarchate',
-  'apostolic_vicariate',
-  'military_ordinariate',
-  'personal_ordinariate',
-  'territorial_prelature',
-  'titular_see',
-]
 
 const RITES = ['Latin', 'Maronite', 'Melkite', 'Ukrainian', 'Ruthenian', 'Romanian', 'Chaldean', 'Armenian', 'Syro-Malabar', 'Syriac']
 
@@ -37,7 +25,7 @@ export function SeePicker({ value, onChange, placeholder = 'Search for a diocese
   const [error, setError] = useState('')
   const [createFields, setCreateFields] = useState({
     name: '',
-    seeType: 'diocese',
+    seeType: 'DIOCESE',
     riteName: 'Latin',
     countryName: '',
     countryIsoCode: '',
@@ -173,7 +161,7 @@ export function SeePicker({ value, onChange, placeholder = 'Search for a diocese
                 <div>
                   <label className={labelClass}>See type</label>
                   <select value={createFields.seeType} onChange={e => setCreateField('seeType', e.target.value)} className={inputClass}>
-                    {SEE_TYPES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
+                    {SEE_TYPE_OPTIONS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
                 </div>
                 <div>

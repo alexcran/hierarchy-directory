@@ -225,7 +225,7 @@ export default async function DioceseDetailPage({ params }: { params: { slug: st
                         {leader.displayName}
                       </p>
                       <p className="font-body text-sm text-text-secondary mt-0.5">
-                        {formatRoleTitle(leader.role, diocese.seeName)}
+                        {formatRoleTitle(leader.role, diocese.seeName, diocese.seeType)}
                         {isElectRole(leader.role) && (
                           <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-body font-medium bg-tag text-text-secondary align-middle">
                             Bishop-elect

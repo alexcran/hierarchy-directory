@@ -28,6 +28,7 @@ export function BishopCard({ bishop, priority, showStatus = false }: BishopCardP
     ? formatRoleTitle(
         bishop.currentAssignment.role,
         bishop.currentAssignment.role.endsWith('_emeritus') ? '' : bishop.currentAssignment.seeName,
+        bishop.currentAssignment.seeType,
       )
     : null
 

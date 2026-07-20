@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { formatSeeName } from '@/lib/utils/formatSeeName'
 
 type EntityKind = 'bishop' | 'diocese'
 
@@ -157,7 +158,7 @@ export async function findDuplicate(kind: EntityKind, qid: string) {
   if (!see) return null
   return {
     id: see.id,
-    label: `${see.seeType.replace(/_/g, ' ')} of ${see.name}`,
+    label: formatSeeName(see.name, see.seeType, null),
     adminUrl: `/admin/dioceses/${see.id}`,
   }
 }
@@ -416,12 +417,12 @@ function stripDiocesePrefix(label: string): string {
 }
 
 function inferSeeType(instanceQids: string[], label: string): string {
-  if (instanceQids.includes('Q3146899') || /archdiocese/i.test(label)) return 'archdiocese'
-  if (/archeparchy/i.test(label)) return 'archeparchy'
-  if (/eparchy/i.test(label)) return 'eparchy'
-  if (/ordinariate/i.test(label)) return 'personal_ordinariate'
-  if (/exarchate/i.test(label)) return 'apostolic_exarchate'
-  return 'diocese'
+  if (instanceQids.includes('Q3146899') || /archdiocese/i.test(label)) return 'ARCHDIOCESE'
+  if (/archeparchy/i.test(label)) return 'ARCHEPARCHY'
+  if (/eparchy/i.test(label)) return 'EPARCHY'
+  if (/ordinariate/i.test(label)) return 'PERSONAL_ORDINARIATE'
+  if (/exarchate/i.test(label)) return 'APOSTOLIC_EXARCHATE'
+  return 'DIOCESE'
 }
 
 function hasInstance(entity: WikidataEntity, qid: string): boolean {

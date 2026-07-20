@@ -1,6 +1,6 @@
 import { type Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
-import { formatSeeName } from '@/lib/utils/formatSeeName'
+import { formatSeeName, type SeeTypeLike, ARCHBISHOP_TIER_SEE_TYPES } from '@/lib/utils/formatSeeName'
 import { formatName } from '@/lib/utils/formatName'
 import { computeStyleOfAddress } from '@/lib/utils/styleOfAddress'
 import { isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
@@ -202,13 +202,13 @@ function buildRankWhere(rank: string[]): Prisma.PersonWhereInput {
     or.push({ cardinalate: { is: { dateEnded: null } } })
   }
   if (rank.includes('archbishop')) {
-    or.push({ assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: 'archdiocese' } } } })
+    or.push({ assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: { in: Array.from(ARCHBISHOP_TIER_SEE_TYPES) } } } } })
   }
   if (rank.includes('bishop')) {
-    // "Bishop" in the filter means ordinary of a diocese (not archdiocese) or an auxiliary
+    // "Bishop" in the filter means ordinary of a non-archbishop-tier see (diocese/eparchy/etc.) or an auxiliary
     or.push({
       OR: [
-        { assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: 'diocese' } } } },
+        { assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: { notIn: Array.from(ARCHBISHOP_TIER_SEE_TYPES) } } } } },
         { assignments: { some: { isCurrent: true, role: 'auxiliary' } } },
       ],
     })
@@ -271,6 +271,7 @@ export interface BishopListItem {
     role: string
     /** Full formatted see name, e.g. "Archdiocese of Baltimore" */
     seeName: string
+    seeType: SeeTypeLike
   } | null
   isCardinal: boolean
   isPriestElect: boolean
@@ -354,6 +355,7 @@ function toListItem(p: ListRaw): BishopListItem {
           seeSlug:  asgn.see.slug,
           role:     asgn.role,
           seeName:  formatSeeName(asgn.see.name, asgn.see.seeType, asgn.see.namePrefixOverride),
+          seeType:  asgn.see.seeType,
         }
       : null,
     isCardinal: isCardinal && !laicized,
@@ -485,13 +487,13 @@ async function getFilterCounts(
     prisma.person.count({ where: andWhere(forRank, { cardinalate: { is: { dateEnded: null } } }) }),
     prisma.person.count({
       where: andWhere(forRank, {
-        assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: 'archdiocese' } } },
+        assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: { in: Array.from(ARCHBISHOP_TIER_SEE_TYPES) } } } },
       }),
     }),
     prisma.person.count({
       where: andWhere(forRank, {
         OR: [
-          { assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: 'diocese' } } } },
+          { assignments: { some: { isCurrent: true, role: { in: ORDINARY_ROLES }, see: { seeType: { notIn: Array.from(ARCHBISHOP_TIER_SEE_TYPES) } } } } },
           { assignments: { some: { isCurrent: true, role: 'auxiliary' } } },
         ],
       }),

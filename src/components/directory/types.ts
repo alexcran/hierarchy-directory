@@ -1,3 +1,5 @@
+import type { SeeTypeLike } from '@/lib/utils/formatSeeName'
+
 export interface BishopEntry {
   id: string
   slug: string
@@ -29,7 +31,7 @@ export interface BishopEntry {
   rite: string | null
   education: string | null
   // Sorting helpers
-  seeType: string | null
+  seeType: SeeTypeLike | null
   assignmentStartDate: string | null
 }
 

@@ -236,7 +236,7 @@ function getSeniorityTier(bishop: BishopEntry): number {
   // Emeriti — determine which rank they held
   if (isEmeritus) {
     if (role === 'archbishop_emeritus') return 3
-    if (role === 'bishop_emeritus') return bishop.seeType === 'archdiocese' ? 3 : 5
+    if (role === 'bishop_emeritus') return bishop.seeType === 'ARCHDIOCESE' || bishop.seeType === 'ARCHEPARCHY' ? 3 : 5
     if (role === 'coadjutor_emeritus') return 5
     if (role === 'auxiliary_emeritus' || role === 'auxiliary_bishop_emeritus') return 7
     return 7

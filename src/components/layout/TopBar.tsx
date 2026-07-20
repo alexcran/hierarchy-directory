@@ -263,6 +263,7 @@ export function TopBar() {
               width={113}
               height={36}
               priority
+              unoptimized
             />
           </Link>
 

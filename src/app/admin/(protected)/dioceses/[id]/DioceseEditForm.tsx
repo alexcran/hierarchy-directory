@@ -1,8 +1,7 @@
 'use client'
 import { useState, useRef, useEffect } from 'react'
 import { SeePicker } from '@/components/admin/SeePicker'
-
-const SEE_TYPES = ['diocese', 'archdiocese', 'eparchy', 'archeparchy', 'apostolic_exarchate', 'personal_ordinariate']
+import { SEE_TYPE_OPTIONS } from '@/lib/utils/seeTypes'
 
 interface FormData {
   name: string
@@ -178,7 +177,7 @@ export function DioceseEditForm({ seeId, initial, countries, rites }: Props) {
             <div>
               <label className={lc}>See type</label>
               <select value={fields.seeType} onChange={e => set('seeType', e.target.value)} className={ic}>
-                {SEE_TYPES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
+                {SEE_TYPE_OPTIONS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
             </div>
           </div>

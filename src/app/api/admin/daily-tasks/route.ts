@@ -74,8 +74,8 @@ export async function GET(req: NextRequest) {
 
     const seeName = formatSeeName(assignment.see.name, assignment.see.seeType, assignment.see.namePrefixOverride)
     const personName = formatName(assignment.person, { honorific: false, isCardinal: isCurrentCardinal(assignment.person) })
-    const oldTitle = formatRoleTitle(oldRole, seeName)
-    const newTitle = formatRoleTitle(nextRole, seeName)
+    const oldTitle = formatRoleTitle(oldRole, seeName, assignment.see.seeType)
+    const newTitle = formatRoleTitle(nextRole, seeName, assignment.see.seeType)
     const installed = assignment.installedDate?.toISOString().slice(0, 10) ?? ''
     const label = `Auto-converted ${personName} from ${oldTitle} to ${newTitle} (installed ${installed})`
 

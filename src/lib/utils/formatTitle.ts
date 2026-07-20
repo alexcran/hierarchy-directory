@@ -1,10 +1,10 @@
-export function formatRoleTitle(role: string, seeName: string): string {
+import { ARCHBISHOP_TIER_SEE_TYPES, type SeeTypeLike } from './formatSeeName'
+
+export function formatRoleTitle(role: string, seeName: string, seeType?: SeeTypeLike | null): string {
   switch (role) {
     case 'ordinary':
     case 'diocesan_bishop':
-      if (seeName.startsWith('Archdiocese') || seeName.startsWith('Apostolic Exarchate')) return 'Archbishop'
-      if (seeName.startsWith('Eparchy')) return 'Eparch'
-      return 'Bishop'
+      return seeType && ARCHBISHOP_TIER_SEE_TYPES.has(seeType) ? 'Archbishop' : 'Bishop'
     case 'auxiliary':
       return 'Auxiliary Bishop'
     case 'bishop_elect':
@@ -14,8 +14,7 @@ export function formatRoleTitle(role: string, seeName: string): string {
     case 'auxiliary_bishop_elect':
       return 'Auxiliary Bishop-elect'
     case 'coadjutor':
-      if (seeName.startsWith('Archdiocese')) return 'Coadjutor Archbishop'
-      return 'Coadjutor Bishop'
+      return seeType && ARCHBISHOP_TIER_SEE_TYPES.has(seeType) ? 'Coadjutor Archbishop' : 'Coadjutor Bishop'
     case 'apostolic_administrator':
       return 'Apostolic Administrator'
     case 'apostolic_nuncio':

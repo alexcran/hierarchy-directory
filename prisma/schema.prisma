@@ -7,6 +7,67 @@ datasource db {
 }
 
 // ---------------------------------------------------------------------------
+// Data review / classification enums
+// ---------------------------------------------------------------------------
+
+enum VerificationStatus {
+  UNVERIFIED
+  PARTIALLY_VERIFIED
+  VERIFIED
+}
+
+enum EntityScope {
+  COVERED
+  REFERENCE
+}
+
+// Note: APOSTOLIC_EXARCHATE is not part of the original spec list but is kept
+// alongside APOSTOLIC_VICARIATE as its Eastern-rite structural analog, since
+// the admin See-type dropdowns already offered it.
+enum SeeType {
+  DIOCESE
+  ARCHDIOCESE
+  EPARCHY
+  ARCHEPARCHY
+  APOSTOLIC_EXARCHATE
+  MILITARY_ORDINARIATE
+  PERSONAL_ORDINARIATE
+  TERRITORIAL_PRELATURE
+  APOSTOLIC_VICARIATE
+  NUNCIATURE
+  VATICAN_ENTITY
+  TITULAR_SEE
+  HOLY_SEE
+}
+
+enum ReviewType {
+  FIELD_DISCREPANCY
+  MISSING_DATA
+  RELATIONSHIP_DISCREPANCY
+  SUGGESTED_NEW_ENTITY
+  DATA_INTEGRITY
+}
+
+enum ReviewEntityType {
+  PERSON
+  SEE
+  ASSIGNMENT
+}
+
+enum ReviewConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DEFERRED
+}
+
+// ---------------------------------------------------------------------------
 // Lookup tables
 // ---------------------------------------------------------------------------
 
@@ -64,6 +125,8 @@ model Person {
   diocesanBioUrl      String?   @map("diocesan_bio_url") @db.VarChar(500)
   nationality         String?   @db.VarChar(100)
   bioSummary          String?   @map("bio_summary") @db.Text
+  verificationStatus  VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  scope               EntityScope        @default(COVERED) @map("scope")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
@@ -112,7 +175,7 @@ model See {
   // Full display name is computed at render time: seeType + namePrefixOverride + name.
   name               String    @db.VarChar(200)
   slug               String    @unique @db.VarChar(200)
-  seeType            String    @map("see_type") @db.VarChar(50)
+  seeType            SeeType   @default(DIOCESE) @map("see_type")
   namePrefixOverride String?   @map("name_prefix_override") @db.VarChar(100)
   riteId             String    @map("rite_id")
   countryId          String?   @map("country_id")
@@ -138,6 +201,8 @@ model See {
   squareMiles        Int?      @map("square_miles")
   isUsccbTerritory   Boolean?  @default(false) @map("is_usccb_territory")
   area               Float?    @map("area") @db.DoublePrecision
+  verificationStatus VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  scope              EntityScope        @default(COVERED) @map("scope")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
@@ -315,6 +380,55 @@ model SourceCitation {
 
   @@index([entityType, entityId], map: "idx_source_citation_entity")
   @@map("source_citation")
+}
+
+// ---------------------------------------------------------------------------
+// Data Review (agent-sourced audit findings awaiting human approval)
+// ---------------------------------------------------------------------------
+
+model DataReview {
+  id String @id @default(uuid())
+
+  // What kind of review
+  reviewType ReviewType @map("review_type")
+
+  // What entity this concerns
+  entityType ReviewEntityType @map("entity_type")
+  entityId   String?          @map("entity_id") // null for SUGGESTED_NEW_ENTITY
+
+  // The specific finding
+  field          String? @db.VarChar(100) // e.g. "startDate", "role", "name"
+  currentValue   String? @map("current_value") @db.Text // what's in the DB now
+  suggestedValue String? @map("suggested_value") @db.Text // what the source says
+
+  // For new entity suggestions
+  suggestedData Json? @map("suggested_data") // full proposed record as JSON
+
+  // Provenance
+  source    String  @db.VarChar(50) // "wikidata", "catholic-hierarchy", "integrity-audit"
+  sourceUrl String? @map("source_url") @db.VarChar(500) // direct link to the source record
+  sourceId  String? @map("source_id") @db.VarChar(100) // Q-number, CH.org ID, etc.
+
+  // Agent reasoning
+  confidence ReviewConfidence
+  agentNotes String           @map("agent_notes") @db.Text
+
+  // Batch grouping — related items share the same batchId
+  batchId String? @map("batch_id")
+
+  // Human review
+  status        ReviewStatus @default(PENDING)
+  reviewerNotes String?      @map("reviewer_notes") @db.Text
+  reviewedAt    DateTime?    @map("reviewed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([entityType, entityId], map: "idx_data_review_entity")
+  @@index([batchId], map: "idx_data_review_batch")
+  @@index([confidence])
+  @@map("data_review")
 }
 
 // ---------------------------------------------------------------------------

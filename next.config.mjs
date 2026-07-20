@@ -21,16 +21,21 @@ const nextConfig = {
     return config
   },
   images: {
+    formats: ['image/webp'],
+    minimumCacheTTL: 2678400, // 31 days — portraits and coats of arms rarely change
+    // Collapsed from Next's defaults (8 deviceSizes + 8 imageSizes = 16) down to the
+    // sizes actually requested by <Image> in this app:
+    //   - BishopCard uses `fill` with vw-based `sizes` across a 3-column responsive
+    //     grid breakpointed at 640/1024/1280 -> deviceSizes covers those tiers.
+    //   - BishopPortrait renders fixed avatar sizes (28-56px) plus one large 240px
+    //     portrait on the bishop detail page -> imageSizes covers small vs. large.
+    deviceSizes: [640, 1080, 1920],
+    imageSizes: [32, 64, 256],
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '*.supabase.co',
-        pathname: '/storage/v1/object/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'commons.wikimedia.org',
-        pathname: '/wiki/Special:FilePath/**',
+        hostname: 'tazgqjnnboaxpubozujt.supabase.co',
+        pathname: '/storage/v1/object/public/**',
       },
     ],
   },

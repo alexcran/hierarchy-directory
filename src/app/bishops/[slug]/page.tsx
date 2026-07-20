@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     ? formatSeeName(currentAsgn.see.name, currentAsgn.see.seeType, currentAsgn.see.namePrefixOverride)
     : null
   const currentRoleTitle = currentAsgn && currentSeeName
-    ? formatRoleTitle(currentAsgn.role, currentSeeName)
+    ? formatRoleTitle(currentAsgn.role, currentSeeName, currentAsgn.see.seeType)
     : null
   const soa = computeStyleOfAddress({
     styleOfAddress: bishop.styleOfAddress,
@@ -330,7 +330,7 @@ function buildTimeline(bishop: NonNullable<Awaited<ReturnType<typeof getBishopBy
     if (asgn.role === 'apostolic_administrator') continue
 
     const seeName = formatSeeName(asgn.see.name, asgn.see.seeType, asgn.see.namePrefixOverride)
-    const roleLabel = formatRoleTitle(asgn.role, seeName)
+    const roleLabel = formatRoleTitle(asgn.role, seeName, asgn.see.seeType)
     const seeLocation = formatSeeLocation(asgn.see)
     const appointedLabel = isElectRole(asgn.role)
       ? `Appointed ${roleLabel}`
@@ -406,7 +406,7 @@ export default async function BishopDetailPage({ params }: { params: { slug: str
     ? formatSeeName(currentAsgn.see.name, currentAsgn.see.seeType, currentAsgn.see.namePrefixOverride)
     : null
   const currentRoleTitle = currentAsgn && currentSeeName
-    ? formatRoleTitle(currentAsgn.role, currentSeeName)
+    ? formatRoleTitle(currentAsgn.role, currentSeeName, currentAsgn.see.seeType)
     : null
 
   const today   = new Date()
@@ -575,6 +575,7 @@ export default async function BishopDetailPage({ params }: { params: { slug: str
                     seeSlug: asgn.see.slug,
                     role: asgn.role,
                     seeName: formatSeeName(asgn.see.name, asgn.see.seeType, asgn.see.namePrefixOverride),
+                    seeType: asgn.see.seeType,
                   }
                 : null,
               isCardinal: pCurrentCardinal && !pLaicized,

@@ -1,6 +1,6 @@
 import { formatName } from './formatName'
 import { formatRoleTitle } from './formatTitle'
-import { formatSeeName } from './formatSeeName'
+import { formatSeeName, type SeeTypeLike } from './formatSeeName'
 
 // ─── Input type ───────────────────────────────────────────────────────────────
 
@@ -22,7 +22,7 @@ export interface PersonDisplayInput {
   riteType?: string | null
   currentSee?: {
     name: string
-    seeType: string
+    seeType: SeeTypeLike
     namePrefixOverride?: string | null
   } | null
 }
@@ -117,7 +117,7 @@ export function getSoaColor(soa: string): string {
 export function getCurrentTitle(p: PersonDisplayInput): string | null {
   if (!p.currentRole || !p.currentSee) return null
   const seeName = formatSeeName(p.currentSee.name, p.currentSee.seeType, p.currentSee.namePrefixOverride ?? null)
-  return formatRoleTitle(p.currentRole, p.currentRole.endsWith('_emeritus') ? '' : seeName)
+  return formatRoleTitle(p.currentRole, p.currentRole.endsWith('_emeritus') ? '' : seeName, p.currentSee.seeType)
 }
 
 export function getCurrentSeeDisplay(p: PersonDisplayInput): string | null {

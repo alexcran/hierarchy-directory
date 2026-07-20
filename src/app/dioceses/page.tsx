@@ -96,7 +96,7 @@ export default async function DiocesesPage() {
         ? {
             slug:        ordinaryAssignment.person.slug,
             displayName: formatName(ordinaryAssignment.person, { isCardinal: isCurrentCardinal(ordinaryAssignment.person) }),
-            title:       formatRoleTitle(ordinaryAssignment.role, seeName),
+            title:       formatRoleTitle(ordinaryAssignment.role, seeName, s.seeType),
             portraitUrl: ordinaryAssignment.person.portraitUrl,
           }
         : null,

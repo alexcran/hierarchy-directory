@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { adminAuthCheck } from '@/lib/admin-auth'
 import { slugify } from '@/lib/utils/slugify'
+import { isSeeTypeLike } from '@/lib/utils/seeTypes'
 
 async function uniqueSeeSlug(name: string) {
   const base = slugify(name) || 'see'
@@ -29,6 +30,10 @@ export async function POST(req: NextRequest) {
 
   if (!name || !seeType) {
     return NextResponse.json({ error: 'Name and see type are required' }, { status: 400 })
+  }
+
+  if (!isSeeTypeLike(seeType)) {
+    return NextResponse.json({ error: `Invalid see type: ${seeType}` }, { status: 400 })
   }
 
   if (countryName && !countryIsoCode) {

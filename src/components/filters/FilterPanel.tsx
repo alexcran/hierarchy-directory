@@ -5,14 +5,14 @@ import { FilterGroup } from './FilterGroup'
 import type { Filters } from '@/hooks/useFilters'
 import type { FilterCounts } from '@/lib/queries/bishops'
 import { ReligiousOrderCombobox, type ReligiousOrderOption } from '@/components/ui/ReligiousOrderCombobox'
-import { formatSeeName } from '@/lib/utils/formatSeeName'
+import { formatSeeName, type SeeTypeLike } from '@/lib/utils/formatSeeName'
 import { useDebounce } from '@/hooks/useDebounce'
 import type { TypeaheadResult } from '@/lib/queries/search'
 
 export interface FilterOptions {
   rites: { id: string; name: string; type: string }[]
-  dioceses: { id: string; name: string; seeType: string; namePrefixOverride: string | null; stateRegion: string | null }[]
-  provinces: { id: string; name: string; seeType: string; namePrefixOverride: string | null; stateRegion: string | null }[]
+  dioceses: { id: string; name: string; seeType: SeeTypeLike; namePrefixOverride: string | null; stateRegion: string | null }[]
+  provinces: { id: string; name: string; seeType: SeeTypeLike; namePrefixOverride: string | null; stateRegion: string | null }[]
 }
 
 interface FilterPanelProps {

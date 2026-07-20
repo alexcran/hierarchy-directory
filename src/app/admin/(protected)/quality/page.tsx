@@ -2,6 +2,7 @@ import Link from 'next/link'
 import prisma from '@/lib/prisma'
 import { formatName } from '@/lib/utils/formatName'
 import { isCurrentCardinal } from '@/lib/utils/personStatus'
+import { ARCHBISHOP_TIER_SEE_TYPES, type SeeTypeLike } from '@/lib/utils/formatSeeName'
 import { type Prisma } from '@prisma/client'
 
 export const dynamic = 'force-dynamic'
@@ -66,8 +67,8 @@ type QualityPerson = Prisma.PersonGetPayload<{ select: typeof qualityPersonSelec
 type QualitySee = Prisma.SeeGetPayload<{ select: typeof qualitySeeSelect }>
 type QualityNamePerson = Prisma.PersonGetPayload<{ select: typeof qualityNamePersonSelect }>
 
-function seeLabel(see: { name: string; seeType: string }) {
-  const prefix = see.seeType === 'archdiocese' ? 'Archdiocese of' : 'Diocese of'
+function seeLabel(see: { name: string; seeType: SeeTypeLike }) {
+  const prefix = ARCHBISHOP_TIER_SEE_TYPES.has(see.seeType) ? 'Archdiocese of' : 'Diocese of'
   return `${prefix} ${see.name}`
 }
 

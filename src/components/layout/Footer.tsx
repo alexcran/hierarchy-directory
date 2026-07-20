@@ -32,6 +32,7 @@ export function Footer() {
             alt="Hierarchy.Directory"
             width={300}
             height={95}
+            unoptimized
           />
         </div>
 

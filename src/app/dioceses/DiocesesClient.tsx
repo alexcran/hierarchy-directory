@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { SortControl, type SortDir } from './sort-control'
 import { useDebounce } from '@/hooks/useDebounce'
+import type { SeeTypeLike } from '@/lib/utils/formatSeeName'
 
 const USMapView = dynamic(
   () => import('./USMapView').then(m => ({ default: m.USMapView })),
@@ -18,7 +19,7 @@ export interface DioceseEntry {
   id: string
   slug: string
   seeName: string
-  seeType: string
+  seeType: SeeTypeLike
   isMetropolitan: boolean
   stateRegion: string | null
   seeCity: string | null
@@ -50,14 +51,19 @@ type ProvinceSortKey = 'alpha' | 'dateErected' | 'count' | 'catholicPop' | 'tota
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const TYPE_LABELS: Record<string, string> = {
-  archdiocese:          'Archdiocese',
-  diocese:              'Diocese',
-  eparchy:              'Eparchy',
-  archeparchy:          'Archeparchy',
-  apostolic_exarchate:  'Apostolic Exarchate',
-  personal_ordinariate: 'Personal Ordinariate',
-  military_ordinariate: 'Military Ordinariate',
-  military:             'Military Ordinariate',
+  DIOCESE:               'Diocese',
+  ARCHDIOCESE:           'Archdiocese',
+  EPARCHY:               'Eparchy',
+  ARCHEPARCHY:           'Archeparchy',
+  APOSTOLIC_EXARCHATE:   'Apostolic Exarchate',
+  MILITARY_ORDINARIATE:  'Military Ordinariate',
+  PERSONAL_ORDINARIATE:  'Personal Ordinariate',
+  TERRITORIAL_PRELATURE: 'Territorial Prelature',
+  APOSTOLIC_VICARIATE:   'Apostolic Vicariate',
+  NUNCIATURE:            'Nunciature',
+  VATICAN_ENTITY:        'Vatican Entity',
+  TITULAR_SEE:           'Titular See',
+  HOLY_SEE:              'Holy See',
 }
 
 function typeLabel(t: string) {
@@ -428,8 +434,8 @@ function getBadges(d: DioceseEntry): Badge[] {
     badges.push({ label: d.riteName, variant: 'tag' })
   }
   if (d.isImmediatelySubjectToHolySee) badges.push({ label: 'Immediately Subject to the Holy See', variant: 'tag' })
-  if (d.seeType === 'personal_ordinariate') badges.push({ label: 'Personal Ordinariate', variant: 'tag' })
-  if (d.seeType === 'military' || d.seeType === 'military_ordinariate') badges.push({ label: 'Military', variant: 'tag' })
+  if (d.seeType === 'PERSONAL_ORDINARIATE') badges.push({ label: 'Personal Ordinariate', variant: 'tag' })
+  if (d.seeType === 'MILITARY_ORDINARIATE') badges.push({ label: 'Military', variant: 'tag' })
   return badges
 }
 

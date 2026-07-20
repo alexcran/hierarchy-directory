@@ -1,21 +1,25 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
+import { SEE_TYPE_OPTIONS } from '@/lib/utils/seeTypes'
+import type { SeeTypeLike } from '@/lib/utils/formatSeeName'
 
 export interface DioceseRow {
   id: string
   slug: string
   displayName: string
-  seeType: string
+  seeType: SeeTypeLike
   province: string | null
   currentOrdinary: string | null
   hasCoatOfArms: boolean
   updatedAt: string
 }
 
+const SEE_TYPE_LABEL: Record<string, string> = Object.fromEntries(SEE_TYPE_OPTIONS.map((o) => [o.value, o.label]))
+
 const TYPE_STYLE: Record<string, string> = {
-  archdiocese: 'bg-burgundy/10 text-burgundy',
-  diocese:     'bg-blue-50 text-blue-700',
+  ARCHDIOCESE: 'bg-burgundy/10 text-burgundy',
+  DIOCESE:     'bg-blue-50 text-blue-700',
 }
 
 export function DioceseListClient({ dioceses }: { dioceses: DioceseRow[] }) {
@@ -72,8 +76,8 @@ export function DioceseListClient({ dioceses }: { dioceses: DioceseRow[] }) {
 
                 {/* Type */}
                 <td className="px-4 py-2">
-                  <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-md capitalize ${TYPE_STYLE[d.seeType] ?? 'bg-surface text-text-secondary'}`}>
-                    {d.seeType}
+                  <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-md ${TYPE_STYLE[d.seeType] ?? 'bg-surface text-text-secondary'}`}>
+                    {SEE_TYPE_LABEL[d.seeType] ?? d.seeType}
                   </span>
                 </td>
 

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import prisma from '@/lib/prisma'
 import { formatName } from '@/lib/utils/formatName'
 import { isCurrentCardinal } from '@/lib/utils/personStatus'
+import { ARCHBISHOP_TIER_SEE_TYPES, type SeeTypeLike } from '@/lib/utils/formatSeeName'
 import { BishopListClient, type BishopRow } from './BishopListClient'
 import { type Prisma } from '@prisma/client'
 
@@ -30,11 +31,11 @@ type AdminBishop = Prisma.PersonGetPayload<{ select: typeof personSelect }>
 
 function getRank(
   cardinalate: { id: string; dateEnded: Date | null } | null,
-  assignments: Array<{ role: string; see: { seeType: string } }>,
+  assignments: Array<{ role: string; see: { seeType: SeeTypeLike } }>,
 ): 'Cardinal' | 'Archbishop' | 'Bishop' {
   if (cardinalate && !cardinalate.dateEnded) return 'Cardinal'
   const a = assignments[0]
-  if (a && a.see.seeType === 'archdiocese' && a.role !== 'auxiliary') return 'Archbishop'
+  if (a && ARCHBISHOP_TIER_SEE_TYPES.has(a.see.seeType) && a.role !== 'auxiliary') return 'Archbishop'
   return 'Bishop'
 }
 

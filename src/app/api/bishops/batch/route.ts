@@ -92,7 +92,7 @@ export async function GET(request: Request) {
       cardinalRank:         p.cardinalate?.cardinalOrder ?? null,
       // Current Role
       currentRole:          asgn?.role ?? null,
-      currentTitle:         asgn ? formatRoleTitle(asgn.role, asgn.role.endsWith('_emeritus') ? '' : seeName ?? '') : null,
+      currentTitle:         asgn ? formatRoleTitle(asgn.role, asgn.role.endsWith('_emeritus') ? '' : seeName ?? '', asgn.see.seeType) : null,
       currentSee:           seeName,
       currentSeeSlug:       asgn?.see.slug ?? null,
       styleOfAddress:       computeStyleOfAddress({ styleOfAddress: p.styleOfAddress, isCardinal: currentCardinal && !laicized, currentRole: asgn?.role ?? null, riteType: p.rite.type, hasEpiscopalConsecration: hasCurrentConsecration, isLaicized: laicized }),

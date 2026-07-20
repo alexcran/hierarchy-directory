@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { adminAuthCheck } from '@/lib/admin-auth'
 import { createSupabaseAdminClient } from '@/lib/supabase-admin'
 import { slugify, slugifyPerson } from '@/lib/utils/slugify'
+import { isSeeTypeLike } from '@/lib/utils/seeTypes'
 
 export const dynamic = 'force-dynamic'
 
@@ -204,6 +205,7 @@ async function saveDiocese(body: Record<string, unknown>) {
   const seeType = clean(fields.seeType)
   const riteId = clean(fields.riteId)
   if (!qid || !name || !seeType || !riteId) throw new Error('Name, see type, rite, and Wikidata ID are required.')
+  if (!isSeeTypeLike(seeType)) throw new Error(`Invalid see type: ${seeType}`)
 
   const existing = await prisma.see.findUnique({ where: { wikidataId: qid } })
   const baseData = {
@@ -234,7 +236,7 @@ async function saveDiocese(body: Record<string, unknown>) {
         data: {
           ...baseData,
           slug: await uniqueSlug(name, 'see'),
-          isMetropolitan: seeType === 'archdiocese',
+          isMetropolitan: seeType === 'ARCHDIOCESE',
         },
       })
 

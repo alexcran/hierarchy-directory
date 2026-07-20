@@ -1,6 +1,6 @@
 import { type Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
-import { formatSeeName } from '@/lib/utils/formatSeeName'
+import { formatSeeName, type SeeTypeLike } from '@/lib/utils/formatSeeName'
 import { formatName } from '@/lib/utils/formatName'
 import { isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
 import { ORDINARY_ROLES, isElectRole } from '@/lib/utils/roles'
@@ -101,7 +101,7 @@ export interface SuffraganEntry {
   slug: string
   name: string
   seeName: string
-  seeType: string
+  seeType: SeeTypeLike
   stateRegion: string | null
   currentOrdinary: PersonStub | null
 }
@@ -111,7 +111,7 @@ export interface DioceseDetail {
   slug: string
   name: string
   seeName: string
-  seeType: string
+  seeType: SeeTypeLike
   namePrefixOverride: string | null
   stateRegion: string | null
   isMetropolitan: boolean
