@@ -5,6 +5,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    outputFileTracingIncludes: {
+      '/privacy': ['./privacy-policy.md'],
+      '/terms': ['./terms-of-use.md'],
+    },
+  },
   webpack(config, { isServer }) {
     if (isServer) {
       config.resolve.alias = {
