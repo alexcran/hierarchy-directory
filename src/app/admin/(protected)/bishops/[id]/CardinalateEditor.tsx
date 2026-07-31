@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 
-interface CardinalateData {
+export interface CardinalateData {
   dateCreated: string
   cardinalOrder: string
   titularChurch: string

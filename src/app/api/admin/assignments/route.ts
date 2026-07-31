@@ -19,6 +19,7 @@ export async function POST(req: NextRequest) {
       endDate:       body.endDate ? new Date(body.endDate) : null,
       startReason:   body.startReason,
       endReason:     body.endReason || null,
+      appointingPope: body.appointingPope || null,
       isCurrent:     body.isCurrent ?? true,
     },
   })

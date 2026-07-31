@@ -2,7 +2,7 @@ import Link from 'next/link'
 import prisma from '@/lib/prisma'
 import { formatName } from '@/lib/utils/formatName'
 import { isCurrentCardinal } from '@/lib/utils/personStatus'
-import { ARCHBISHOP_TIER_SEE_TYPES, type SeeTypeLike } from '@/lib/utils/formatSeeName'
+import { ARCHBISHOP_TIER_SEE_TYPES, formatSeeName, type SeeTypeLike } from '@/lib/utils/formatSeeName'
 import { BishopListClient, type BishopRow } from './BishopListClient'
 import { type Prisma } from '@prisma/client'
 
@@ -18,10 +18,12 @@ const personSelect = {
   portraitUrl: true,
   slug: true,
   updatedAt: true,
+  verificationStatus: true,
+  scope: true,
   cardinalate: { select: { id: true, dateEnded: true } },
   assignments: {
     where: { isCurrent: true },
-    select: { role: true, see: { select: { name: true, seeType: true } } },
+    select: { role: true, see: { select: { name: true, seeType: true, namePrefixOverride: true } } },
     take: 1,
     orderBy: { startDate: 'desc' },
   },
@@ -51,8 +53,10 @@ export default async function AdminBishopsPage() {
     slug: p.slug,
     displayName: formatName(p, { honorific: false, isCardinal: isCurrentCardinal(p) }),
     rank: getRank(p.cardinalate, p.assignments),
+    verificationStatus: p.verificationStatus,
+    scope: p.scope,
     portraitUrl: p.portraitUrl,
-    currentSee: p.assignments[0]?.see.name ?? null,
+    currentSee: p.assignments[0] ? formatSeeName(p.assignments[0].see.name, p.assignments[0].see.seeType, p.assignments[0].see.namePrefixOverride) : null,
     currentRole: p.assignments[0]?.role ?? null,
     updatedAt: p.updatedAt.toISOString(),
   }))

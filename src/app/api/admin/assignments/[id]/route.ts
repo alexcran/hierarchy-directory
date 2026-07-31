@@ -19,6 +19,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       endDate:       body.endDate        !== undefined ? (body.endDate ? new Date(body.endDate) : null) : undefined,
       startReason:   body.startReason    !== undefined ? body.startReason   : undefined,
       endReason:     body.endReason      !== undefined ? (body.endReason || null) : undefined,
+      appointingPope: body.appointingPope !== undefined ? (body.appointingPope || null) : undefined,
       isCurrent:     body.isCurrent      !== undefined ? body.isCurrent     : undefined,
     },
   })

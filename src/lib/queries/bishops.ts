@@ -366,12 +366,13 @@ function toListItem(p: ListRaw): BishopListItem {
   }
 }
 
-// Returns the startDate of the primary ordinary assignment (non-auxiliary, non-emeritus,
-// non-apostolic-administrator). Falls back to the most recent current assignment if none found.
+// Returns the startDate of the primary active appointment. Emeritus records represent
+// retirement, not a new appointment for the public appointment-date sort.
 function primaryAssignmentStartTime(p: ListRaw): number {
-  const primary = p.assignments.find(
+  const activeAssignments = p.assignments.filter(a => !EMERITUS_ROLES.includes(a.role))
+  const primary = activeAssignments.find(
     a => ORDINARY_ROLES.includes(a.role) || a.role === 'coadjutor',
-  ) ?? p.assignments[0]
+  ) ?? activeAssignments[0]
   return primary?.startDate?.getTime() ?? 0
 }
 

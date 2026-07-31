@@ -407,3 +407,73 @@ This stays visible as you switch tabs and scroll within a tab, so you always kno
 8. **Migration order matters.** Create and run the Prisma migration first. Then build the seed script for setting seeType on existing records. Then build the API routes. Then the UI. Don't try to do it all at once.
 
 9. **Panel responsiveness.** On narrower viewports (< 1024px), the panel should overlay the list as a full-width sheet rather than sitting side-by-side. On wider viewports (> 1280px), the panel and list should coexist comfortably with roughly 40% list / 60% panel.
+
+---
+
+## Part 5: "Appointing Pope" Filter Fix
+
+### The Problem
+
+The `appointingPope` field on Assignment is currently wrong — nearly every record says "Francis" regardless of when the appointment actually happened (e.g., Bishop Boxie, appointed and ordained under Leo XIV in 2025, shows Francis). This came from the original import script. Additionally, the "Appointing Pope" research filter on the bishops search page is looking at the wrong assignment — it pulls from the current/most recent assignment rather than the person's *first* episcopal appointment. A Benedict bishop who was later transferred by Francis would show up under Francis in the filter.
+
+### What "Appointing Pope" Actually Means
+
+In the context of this directory, "appointing pope" means "the pope who elevated this person to the episcopate" — i.e., the pope who reigned when the person was first appointed as a bishop. It's a person-level fact that happens once, not an assignment-level fact that varies. A bishop is a "Benedict bishop" or a "Francis bishop" or a "Leo XIV bishop" based on who first made them a bishop, regardless of later transfers.
+
+### The Fix: Decouple the Filter from the Stored Field
+
+Rather than trying to fix 1,200+ `appointingPope` strings and then hoping future data entry keeps them correct, build the filter from dates. Papal reigns are non-overlapping and exhaustive (no appointments happen during sede vacante — this is canon law), so the mapping is completely deterministic.
+
+Create a utility — `src/lib/utils/papalReigns.ts` — with the papal reign date table:
+
+```typescript
+const PAPAL_REIGNS = [
+  { name: 'Pius XII', start: '1939-03-02', end: '1958-10-09' },
+  { name: 'John XXIII', start: '1958-10-28', end: '1963-06-03' },
+  { name: 'Paul VI', start: '1963-06-21', end: '1978-08-06' },
+  { name: 'John Paul I', start: '1978-08-26', end: '1978-09-28' },
+  { name: 'John Paul II', start: '1978-10-16', end: '2005-04-02' },
+  { name: 'Benedict XVI', start: '2005-04-19', end: '2013-02-28' },
+  { name: 'Francis', start: '2013-03-13', end: '2025-04-21' },
+  { name: 'Leo XIV', start: '2025-05-08', end: null },
+] as const;
+```
+
+Export two functions:
+- `getPopeForDate(date: Date): string | null` — returns the pope reigning on that date
+- `getDateRangeForPope(popeName: string): { start: Date, end: Date | null } | null` — returns the reign dates for a given pope name
+
+### Update the Bishops Search Filter
+
+The "Appointing Pope" filter on the bishops search page should:
+
+1. When a pope is selected in the filter, convert it to a date range using `getDateRangeForPope`
+2. Query for persons whose **earliest episcopal assignment** `startDate` falls within that range — not the current assignment, not any arbitrary assignment, the *first* one (i.e., the assignment with the earliest `startDate` where the `role` is an episcopal role: `diocesan_bishop`, `auxiliary_bishop`, `coadjutor_bishop`, `archbishop`, or equivalent)
+3. This makes the filter accurate by definition, regardless of what's stored in `appointingPope` on any assignment
+
+The filter dropdown should list only popes who actually have bishops in the database — no need to show Pius XII if no living bishop was appointed that far back. Query the earliest episcopal assignment dates, map them to popes, and build the dropdown from the results.
+
+### Keep the Per-Assignment Field for Later Cleanup
+
+Don't remove `appointingPope` from Assignment — it's still useful as historical detail on the timeline (e.g., "Appointed Archbishop of Denver by Pope Francis"). The data review agent (Part 2+) can flag and correct the bad values over time using the same `getPopeForDate` utility against each assignment's `startDate`. But the search filter should not depend on this field.
+
+### Data Integrity Check (for the agent, when implemented)
+
+Add this to the agent's integrity audit job: for every Assignment with an `appointingPope` value, compare it against `getPopeForDate(startDate)`. Any mismatch is a `DATA_INTEGRITY` review: "Assignment to Denver (startDate 2025-06-15) has appointingPope 'Francis' but Leo XIV was reigning on that date." Given the scale of bad data, the agent should group these into a single batch with a summary ("1,847 assignments have incorrect appointingPope") rather than creating 1,847 individual reviews.
+
+### Fix "Recently Moved" / "Recently Appointed" Sort on Bishops Page
+
+The "Recently moved" sort option is broken — it's showing Bishop Spencer first even though he retired in June and his profile hasn't been updated with any meaningful change since. This is likely because:
+
+1. The sort is keyed to `person.updatedAt`, which got bumped on every record during the Part 1 migration (adding `verificationStatus`/`scope` defaults), OR
+2. The sort is using the wrong date field entirely (e.g., an assignment's `endDate` instead of `startDate`)
+
+**What "recently moved/appointed" should mean:** bishops sorted by the `startDate` of their most recent `isCurrent = true` assignment, descending (newest first). This answers the question "who most recently started a new role?" A retirement (which sets `endDate` and clears `isCurrent`) should make someone *disappear* from this sort, not float to the top.
+
+**Fix:** Find the sort logic for "Recently moved" / "Recently Appointed" (likely in `lib/queries/bishops.ts` or the bishops page component). Change it to:
+- Join to assignments where `isCurrent = true`
+- Order by `assignment.startDate` descending
+- Bishops with no current assignment (retired, deceased) should sort to the bottom or be excluded from this sort option entirely
+
+Also check: does the sort option still say "Recently Moved"? Per earlier spec work, it was supposed to be renamed to "Appointment Date" with an ascending/descending toggle. If that rename hasn't happened yet, do it now. "Appointment Date (Newest)" and "Appointment Date (Oldest)" are clearer than "Recently Moved."
+

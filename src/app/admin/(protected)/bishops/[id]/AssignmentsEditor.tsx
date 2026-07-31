@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { SeePicker } from '@/components/admin/SeePicker'
 import { convertElectRole, isElectRole } from '@/lib/utils/roles'
 
@@ -24,6 +25,7 @@ interface AssignmentData {
   endDate: string
   startReason: string
   endReason: string
+  appointingPope: string
   isCurrent: boolean
 }
 
@@ -49,7 +51,7 @@ function blank(personId: string): LocalAssignment {
   void personId
   return {
     id: null, seeId: '', seeName: '', role: 'ordinary', titleOverride: '',
-    startDate: '', installedDate: '', endDate: '', startReason: 'appointed', endReason: '', isCurrent: true,
+    startDate: '', installedDate: '', endDate: '', startReason: 'appointed', endReason: '', appointingPope: '', isCurrent: true,
     isEndingMode: false, endDateDraft: '', endReasonDraft: 'retired',
     status: 'idle', error: '',
   }
@@ -66,6 +68,7 @@ export interface AssignmentRow {
   endDate: string | null
   startReason: string
   endReason: string | null
+  appointingPope: string | null
   isCurrent: boolean
 }
 
@@ -75,6 +78,7 @@ function toLocal(a: AssignmentRow): LocalAssignment {
     titleOverride: a.titleOverride ?? '', startDate: a.startDate,
     installedDate: a.installedDate ?? '', endDate: a.endDate ?? '',
     startReason: a.startReason, endReason: a.endReason ?? '',
+    appointingPope: a.appointingPope ?? '',
     isCurrent: a.isCurrent, isEndingMode: false, endDateDraft: '', endReasonDraft: 'retired',
     status: 'idle', error: '',
   }
@@ -100,9 +104,73 @@ function inputClass() {
   return 'w-full px-3 py-2 text-sm font-body border border-border rounded-lg bg-white text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-burgundy/30 focus:border-burgundy transition-colors'
 }
 
+function roleLabel(role: string) {
+  return role.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+}
+
+function fmtShortDate(d: string) {
+  if (!d) return null
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+}
+
+function dateRange(a: LocalAssignment) {
+  const start = fmtShortDate(a.startDate) ?? '?'
+  if (a.isCurrent) return `${start} – present`
+  const end = fmtShortDate(a.endDate)
+  return end ? `${start} – ${end}` : start
+}
+
 export function AssignmentsEditor({ personId, initial }: Props) {
   const [assignments, setAssignments] = useState<LocalAssignment[]>(initial.map(toLocal))
   const [emeritusPrompt, setEmeritusPrompt] = useState<EmeritusPrompt | null>(null)
+  // All cards start collapsed — including current assignments (distinguished
+  // only by the burgundy left border) — and each toggles independently
+  // (not a single-expand accordion).
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(() => new Set())
+
+  function isExpandedAt(i: number) {
+    return expandedIds.has(i)
+  }
+
+  function setExpandedAt(i: number, expanded: boolean) {
+    setExpandedIds(prev => {
+      const next = new Set(prev)
+      if (expanded) next.add(i); else next.delete(i)
+      return next
+    })
+  }
+
+  function toggleExpandedAt(i: number) {
+    setExpandedAt(i, !isExpandedAt(i))
+  }
+
+  // Prepending shifts every existing array index by one — shift expandedIds
+  // to match so previously-expanded cards don't silently point at the wrong row.
+  function prependAssignment(item: LocalAssignment) {
+    setExpandedIds(prev => {
+      const shifted = new Set(Array.from(prev).map(idx => idx + 1))
+      shifted.add(0)
+      return shifted
+    })
+    setAssignments(prev => [item, ...prev])
+  }
+
+  // Current assignments first, then by start date descending — the underlying
+  // `assignments` array order is left alone so index-based operations (save,
+  // remove, prepend-on-add) keep working unchanged.
+  const displayOrder = assignments
+    .map((_, i) => i)
+    .sort((i1, i2) => {
+      const a = assignments[i1], b = assignments[i2]
+      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1
+      return b.startDate.localeCompare(a.startDate)
+    })
+
+  function retire(i: number) {
+    const today = new Date().toISOString().slice(0, 10)
+    setAssignments(prev => prev.map((a, idx) => idx === i ? { ...a, isEndingMode: true, endDateDraft: today, endReasonDraft: 'retired' } : a))
+    setExpandedAt(i, true)
+  }
 
   function update(i: number, changes: Partial<LocalAssignment>) {
     setAssignments(prev => prev.map((a, idx) => idx === i ? { ...a, ...changes, status: 'idle' } : a))
@@ -121,7 +189,8 @@ export function AssignmentsEditor({ personId, initial }: Props) {
       titleOverride: a.titleOverride || null, startDate: a.startDate,
       installedDate: a.installedDate || null,
       endDate: a.endDate || null, startReason: a.startReason,
-      endReason: a.endReason || null, isCurrent: a.isCurrent,
+      endReason: a.endReason || null, appointingPope: a.appointingPope || null,
+      isCurrent: a.isCurrent,
     }
     try {
       const res = a.id
@@ -230,9 +299,10 @@ export function AssignmentsEditor({ personId, initial }: Props) {
         endDate: null,
         startReason: emeritusPrompt.startReason,
         endReason: null,
+        appointingPope: null,
         isCurrent: true,
       }
-      setAssignments(prev => [toLocal(newRow), ...prev])
+      prependAssignment(toLocal(newRow))
       setEmeritusPrompt(null)
     } catch (e) {
       setEmeritusPrompt(prev => prev ? { ...prev, status: 'error', error: e instanceof Error ? e.message : 'Failed' } : null)
@@ -246,7 +316,7 @@ export function AssignmentsEditor({ personId, initial }: Props) {
           <h2 className="font-body text-sm font-semibold text-text-primary">Assignments</h2>
           <button
             type="button"
-            onClick={() => setAssignments(prev => [blank(personId), ...prev])}
+            onClick={() => prependAssignment(blank(personId))}
             className="text-sm font-body text-burgundy hover:underline"
           >
             + Add assignment
@@ -258,8 +328,40 @@ export function AssignmentsEditor({ personId, initial }: Props) {
         )}
 
         <div className="divide-y divide-border">
-          {assignments.map((a, i) => (
-            <div key={a.id ?? `new-${i}`} className="px-6 py-5 space-y-4">
+          {displayOrder.map((i) => {
+            const a = assignments[i]
+            const isExpanded = isExpandedAt(i)
+            return (
+            <div key={a.id ?? `new-${i}`} className={a.isCurrent ? 'border-l-4 border-l-burgundy' : ''}>
+              {/* Collapsed summary — always visible, click to expand/collapse */}
+              <button
+                type="button"
+                onClick={() => toggleExpandedAt(i)}
+                className="w-full flex items-center justify-between gap-3 px-6 py-3 text-left hover:bg-surface transition-colors"
+              >
+                <span className="text-sm font-body text-text-primary truncate">
+                  <span className="font-semibold">{roleLabel(a.role)}</span>
+                  {a.seeName && <> · {a.seeName}</>}
+                  <span className="text-text-tertiary"> · {dateRange(a)}</span>
+                </span>
+                <span className="flex items-center gap-3 flex-shrink-0">
+                  {a.isCurrent && a.id && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => { e.stopPropagation(); retire(i) }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); retire(i) } }}
+                      className="text-xs font-body text-text-secondary hover:text-burgundy hover:underline"
+                    >
+                      Retire
+                    </span>
+                  )}
+                  <ChevronDown className={`w-4 h-4 text-text-tertiary transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                </span>
+              </button>
+
+            {isExpanded && (
+            <div className="px-6 pb-5 space-y-4">
               {/* See + role row */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -311,6 +413,17 @@ export function AssignmentsEditor({ personId, initial }: Props) {
                 </div>
               </div>
 
+              <div>
+                <FieldLabel>Appointing Pope</FieldLabel>
+                <input
+                  type="text"
+                  value={a.appointingPope}
+                  onChange={e => update(i, { appointingPope: e.target.value })}
+                  placeholder="e.g. Leo XIV"
+                  className={inputClass()}
+                />
+              </div>
+
               {/* End assignment mode */}
               {a.isEndingMode && (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-4 space-y-3">
@@ -360,7 +473,10 @@ export function AssignmentsEditor({ personId, initial }: Props) {
                 {a.status === 'error'  && <span className="text-sm font-body text-red-600">{a.error}</span>}
               </div>
             </div>
-          ))}
+            )}
+            </div>
+            )
+          })}
         </div>
       </div>
 

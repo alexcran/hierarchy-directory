@@ -70,13 +70,12 @@ export default async function AdminDashboardPage() {
     LIMIT 20
   `.catch(() => [] as AutoActivityRow[])
 
-  const [totalBishops, totalDioceses, portraitsUploaded, recentPersons, recentSees, autoActivity]: [
-    number,
-    number,
-    number,
-    RecentPerson[],
-    RecentSee[],
-    AutoActivityRow[],
+  const [
+    totalBishops, totalDioceses, portraitsUploaded, recentPersons, recentSees, autoActivity,
+    pendingHigh, pendingMedium, pendingLow,
+    pendingFieldDiscrepancy, pendingMissingData, pendingRelationship, pendingNewEntity, pendingIntegrity,
+    personUnverified, personPartiallyVerified, personVerified,
+    seeUnverified, seePartiallyVerified, seeVerified,
   ] = await Promise.all([
     prisma.person.count(),
     prisma.see.count(),
@@ -92,7 +91,30 @@ export default async function AdminDashboardPage() {
       select: recentSeeSelect,
     }),
     autoActivityPromise,
+    prisma.dataReview.count({ where: { status: 'PENDING', confidence: 'HIGH' } }),
+    prisma.dataReview.count({ where: { status: 'PENDING', confidence: 'MEDIUM' } }),
+    prisma.dataReview.count({ where: { status: 'PENDING', confidence: 'LOW' } }),
+    prisma.dataReview.count({ where: { status: 'PENDING', reviewType: 'FIELD_DISCREPANCY' } }),
+    prisma.dataReview.count({ where: { status: 'PENDING', reviewType: 'MISSING_DATA' } }),
+    prisma.dataReview.count({ where: { status: 'PENDING', reviewType: 'RELATIONSHIP_DISCREPANCY' } }),
+    prisma.dataReview.count({ where: { status: 'PENDING', reviewType: 'SUGGESTED_NEW_ENTITY' } }),
+    prisma.dataReview.count({ where: { status: 'PENDING', reviewType: 'DATA_INTEGRITY' } }),
+    prisma.person.count({ where: { verificationStatus: 'UNVERIFIED' } }),
+    prisma.person.count({ where: { verificationStatus: 'PARTIALLY_VERIFIED' } }),
+    prisma.person.count({ where: { verificationStatus: 'VERIFIED' } }),
+    prisma.see.count({ where: { verificationStatus: 'UNVERIFIED' } }),
+    prisma.see.count({ where: { verificationStatus: 'PARTIALLY_VERIFIED' } }),
+    prisma.see.count({ where: { verificationStatus: 'VERIFIED' } }),
   ])
+
+  const pendingReviewsTotal = pendingHigh + pendingMedium + pendingLow
+  const pendingByType = [
+    { label: 'Field Discrepancy', count: pendingFieldDiscrepancy },
+    { label: 'Missing Data', count: pendingMissingData },
+    { label: 'Relationship', count: pendingRelationship },
+    { label: 'New Entity', count: pendingNewEntity },
+    { label: 'Integrity', count: pendingIntegrity },
+  ].filter((t) => t.count > 0)
 
   const missingPortraits = totalBishops - portraitsUploaded
 
@@ -157,6 +179,61 @@ export default async function AdminDashboardPage() {
             </p>
           </div>
         ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10">
+        <div className="bg-white border border-border rounded-xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+            <h2 className="font-body text-sm font-semibold text-text-primary">Pending Reviews</h2>
+            <Link href="/admin/reviews" className="font-body text-xs font-semibold text-burgundy hover:underline">View all →</Link>
+          </div>
+          <div className="px-6 py-5 space-y-4">
+            <div className="flex items-center gap-6">
+              <div>
+                <p className="font-display text-3xl font-semibold text-text-primary">{pendingReviewsTotal}</p>
+                <p className="font-body text-xs text-text-tertiary uppercase tracking-wide mt-1">Total pending</p>
+              </div>
+              <div className="flex gap-4 font-body text-xs text-text-secondary">
+                <span><span className="inline-block w-2 h-2 rounded-full bg-green-600 mr-1" />High: {pendingHigh}</span>
+                <span><span className="inline-block w-2 h-2 rounded-full bg-amber-600 mr-1" />Medium: {pendingMedium}</span>
+                <span><span className="inline-block w-2 h-2 rounded-full bg-red-600 mr-1" />Low: {pendingLow}</span>
+              </div>
+            </div>
+            {pendingByType.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {pendingByType.map((t) => (
+                  <span key={t.label} className="font-body text-xs text-text-secondary bg-surface border border-border rounded-full px-2.5 py-1">
+                    {t.label}: {t.count}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white border border-border rounded-xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-border">
+            <h2 className="font-body text-sm font-semibold text-text-primary">Data Quality</h2>
+          </div>
+          <div className="px-6 py-5 space-y-4">
+            <div>
+              <p className="font-body text-xs font-semibold text-text-secondary uppercase tracking-wide mb-2">Bishops</p>
+              <div className="flex gap-4 font-body text-sm text-text-primary">
+                <span className="text-text-tertiary">Unverified: <span className="font-semibold text-text-primary">{personUnverified}</span></span>
+                <span className="text-text-tertiary">Partial: <span className="font-semibold text-text-primary">{personPartiallyVerified}</span></span>
+                <span className="text-text-tertiary">Verified: <span className="font-semibold text-text-primary">{personVerified}</span></span>
+              </div>
+            </div>
+            <div>
+              <p className="font-body text-xs font-semibold text-text-secondary uppercase tracking-wide mb-2">Dioceses</p>
+              <div className="flex gap-4 font-body text-sm text-text-primary">
+                <span className="text-text-tertiary">Unverified: <span className="font-semibold text-text-primary">{seeUnverified}</span></span>
+                <span className="text-text-tertiary">Partial: <span className="font-semibold text-text-primary">{seePartiallyVerified}</span></span>
+                <span className="text-text-tertiary">Verified: <span className="font-semibold text-text-primary">{seeVerified}</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="bg-white border border-border rounded-xl overflow-hidden">

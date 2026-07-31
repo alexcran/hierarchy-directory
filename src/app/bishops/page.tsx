@@ -11,7 +11,7 @@ import type { FilterOptions } from '@/components/filters/FilterPanel'
 import { BishopCardSkeleton } from '@/components/ui/Skeleton'
 
 const SORT_OPTIONS = [
-  { value: 'appointment_date', label: 'Recently moved' },
+  { value: 'appointment_date', label: 'Appointment date' },
   { value: 'last_name', label: 'Last name' },
   { value: 'see', label: 'See' },
   { value: 'consecration_date', label: 'Consecration date' },
