@@ -234,7 +234,7 @@ const listInclude = {
         select: { id: true, slug: true, name: true, seeType: true, namePrefixOverride: true },
       },
     },
-    orderBy: [{ startDate: 'desc' }, { installedDate: 'desc' }] as Prisma.AssignmentOrderByWithRelationInput[],
+    orderBy: [{ installedDate: 'desc' }, { startDate: 'desc' }] as Prisma.AssignmentOrderByWithRelationInput[],
     take: 5,
   },
   cardinalate: { select: { id: true, dateCreated: true, dateEnded: true } },
@@ -366,14 +366,14 @@ function toListItem(p: ListRaw): BishopListItem {
   }
 }
 
-// Returns the startDate of the primary active appointment. Emeritus records represent
-// retirement, not a new appointment for the public appointment-date sort.
-function primaryAssignmentStartTime(p: ListRaw): number {
-  const activeAssignments = p.assignments.filter(a => !EMERITUS_ROLES.includes(a.role))
-  const primary = activeAssignments.find(
-    a => ORDINARY_ROLES.includes(a.role) || a.role === 'coadjutor',
-  ) ?? activeAssignments[0]
-  return primary?.startDate?.getTime() ?? 0
+function assignmentEventTime(a: ListRaw['assignments'][number]): number {
+  return (a.installedDate ?? a.startDate).getTime()
+}
+
+function latestMovementEventTime(p: ListRaw): number {
+  const assignmentTime = Math.max(0, ...p.assignments.map(assignmentEventTime))
+  const consecrationTime = p.consecrations[0]?.date.getTime() ?? 0
+  return Math.max(assignmentTime, consecrationTime)
 }
 
 export async function getBishops(
@@ -438,8 +438,8 @@ export async function getBishops(
   const pageBishops = isInMemorySort
     ? bishops
         .sort((a, b) => {
-          const ta = primaryAssignmentStartTime(a)
-          const tb = primaryAssignmentStartTime(b)
+          const ta = latestMovementEventTime(a)
+          const tb = latestMovementEventTime(b)
           const timeDiff = dir === 'desc' ? tb - ta : ta - tb
           if (timeDiff !== 0) return timeDiff
           return a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName)
