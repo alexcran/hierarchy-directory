@@ -79,6 +79,8 @@ export const ASSIGNMENT_FIELDS: Record<string, FieldKind> = {
   startReason: 'string',
   endReason: 'nullableString',
   appointingPope: 'nullableString',
+  titularSee: 'nullableString',
+  titularArchbishop: 'boolean',
   isCurrent: 'boolean',
 }
 

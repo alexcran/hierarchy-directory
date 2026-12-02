@@ -21,6 +21,8 @@ export async function POST(req: NextRequest) {
       startReason:   body.startReason,
       endReason:     body.endReason || null,
       appointingPope: body.appointingPope || null,
+      titularSee:    body.titularSee || null,
+      titularArchbishop: body.titularArchbishop === true,
       isCurrent:     body.isCurrent ?? true,
     },
   })

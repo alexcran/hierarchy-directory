@@ -530,7 +530,7 @@ const detailInclude = {
   assignments: {
     include: {
       see: {
-        select: { id: true, slug: true, name: true, seeType: true, namePrefixOverride: true, stateRegion: true, country: { select: { name: true } } },
+        select: { id: true, slug: true, name: true, seeType: true, namePrefixOverride: true, stateRegion: true, scope: true, country: { select: { name: true } } },
       },
     },
     orderBy: [{ startDate: 'desc' }, { installedDate: 'desc' }] as Prisma.AssignmentOrderByWithRelationInput[],

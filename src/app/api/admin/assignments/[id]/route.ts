@@ -21,6 +21,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       startReason:   body.startReason    !== undefined ? body.startReason   : undefined,
       endReason:     body.endReason      !== undefined ? (body.endReason || null) : undefined,
       appointingPope: body.appointingPope !== undefined ? (body.appointingPope || null) : undefined,
+      titularSee:    body.titularSee     !== undefined ? (body.titularSee || null) : undefined,
+      titularArchbishop: typeof body.titularArchbishop === 'boolean' ? body.titularArchbishop : undefined,
       isCurrent:     body.isCurrent      !== undefined ? body.isCurrent     : undefined,
     },
   })

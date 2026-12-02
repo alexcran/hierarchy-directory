@@ -10,10 +10,10 @@ import { DetailTabs } from '@/components/bishop/DetailTabs'
 import { SetBreadcrumbTitle } from '@/components/layout/SetBreadcrumbTitle'
 import { formatName } from '@/lib/utils/formatName'
 import { formatSeeName } from '@/lib/utils/formatSeeName'
-import { formatRoleTitle } from '@/lib/utils/formatTitle'
+import { formatAssignmentTitle, formatRoleTitle, formatTitularTitle } from '@/lib/utils/formatTitle'
 import { computeStyleOfAddress, getStyleOfAddressColor } from '@/lib/utils/styleOfAddress'
 import { formatCardinalateEndReason, formatLaicizationReason, isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
-import { isElectRole } from '@/lib/utils/roles'
+import { EMERITUS_ROLES, convertElectRole, isElectRole } from '@/lib/utils/roles'
 import { effectiveAppointingPope, getPopeForDate } from '@/lib/utils/papalReigns'
 
 export const dynamic = 'force-dynamic'
@@ -244,8 +244,19 @@ type TimelineEvent = {
   href?: string
 }
 
+type ProfileAssignment = NonNullable<Awaited<ReturnType<typeof getBishopBySlug>>>['assignments'][number]
+
+// Elect roles display as the office they were appointed to ("Bishop of X").
+const displayTitle = (a: ProfileAssignment) => formatAssignmentTitle({ ...a, role: convertElectRole(a.role) })
+
+// End reasons that aren't shown as their own event — the next appointment says it.
+const SILENT_END_REASONS = ['transferred', 'appointed_elsewhere', 'succeeded']
+
 function buildTimeline(bishop: NonNullable<Awaited<ReturnType<typeof getBishopBySlug>>>): TimelineEvent[] {
   const events: TimelineEvent[] = []
+  // Emeritus status is implied by retirement, not an appointment — never shown as its own event.
+  const timelineAssignments = bishop.assignments.filter(a => a.role !== 'apostolic_administrator' && !EMERITUS_ROLES.includes(a.role))
+  const emeritusAssignments = bishop.assignments.filter(a => EMERITUS_ROLES.includes(a.role))
 
   if (bishop.dateOfBirth) {
     events.push({
@@ -286,10 +297,14 @@ function buildTimeline(bishop: NonNullable<Awaited<ReturnType<typeof getBishopBy
       })),
     ].filter((p): p is NonNullable<typeof p> => p !== null)
 
+    // Name the post he was ordained for: the visible assignment held on the ordination date.
+    const heldAt = timelineAssignments
+      .filter(a => a.startDate <= consecration.date && (!a.endDate || a.endDate >= consecration.date))
+      .sort((x, y) => y.startDate.getTime() - x.startDate.getTime())[0]
     events.push({
       date: consecration.date,
       nodeColor: EPISCOPAL_EVENT_COLOR,
-      label: 'Ordained Bishop',
+      label: ['Ordained Bishop', heldAt && displayTitle(heldAt), heldAt && formatTitularTitle(heldAt)].filter(Boolean).join(' · '),
       detail: detailWithDate(consecration.date, formatPersonalLocation(consecration.location, null, bishop)),
       persons: persons.length ? persons : undefined,
     })
@@ -329,51 +344,66 @@ function buildTimeline(bishop: NonNullable<Awaited<ReturnType<typeof getBishopBy
     })
   }
 
-  for (const asgn of bishop.assignments) {
-    if (asgn.role === 'apostolic_administrator') continue
+  const consecrationDays = new Set(bishop.consecrations.map(c => c.date.getTime()))
+  const endShown = new Set<string>()
 
-    const seeName = formatSeeName(asgn.see.name, asgn.see.seeType, asgn.see.namePrefixOverride)
-    const roleLabel = formatRoleTitle(asgn.role, seeName, asgn.see.seeType)
+  for (const asgn of timelineAssignments) {
+    const title = displayTitle(asgn)
+    const titular = formatTitularTitle(asgn)
     const seeLocation = formatSeeLocation(asgn.see)
-    const appointedLabel = isElectRole(asgn.role)
-      ? `Appointed ${roleLabel}`
-      : `Appointed ${roleLabel} of ${asgn.see.name}`
+    const href = asgn.see.scope === 'COVERED' ? `/dioceses/${asgn.see.slug}` : undefined
     const appointedBy = effectiveAppointingPope(asgn)
     events.push({
       date: asgn.startDate,
       nodeColor: EPISCOPAL_EVENT_COLOR,
-      label: appointedLabel,
+      label: [`Appointed ${title}`, titular].filter(Boolean).join(' · '),
       detail: [detailWithDate(asgn.startDate, seeLocation), appointedBy && `by Pope ${appointedBy.pope}`].filter(Boolean).join(' · '),
-      href: `/dioceses/${asgn.see.slug}`,
+      href,
     })
-    if (asgn.installedDate) {
-      const installedLabel = isElectRole(asgn.role)
-        ? `Ordained and Installed as ${roleLabel.replace(/-elect/g, '')}`
-        : `Installed as ${roleLabel} of ${asgn.see.name}`
+    // Auxiliaries aren't installed, and an installation on the ordination day is
+    // already covered by the "Ordained Bishop · <post>" line.
+    if (asgn.installedDate && asgn.role !== 'auxiliary' && !consecrationDays.has(asgn.installedDate.getTime())) {
       events.push({
         date: asgn.installedDate,
         nodeColor: EPISCOPAL_EVENT_COLOR,
-        label: installedLabel,
+        label: `Installed as ${title}`,
         detail: detailWithDate(asgn.installedDate, seeLocation),
-        href: `/dioceses/${asgn.see.slug}`,
+        href,
       })
     }
-    if (
-      asgn.endDate &&
-      asgn.endReason !== 'transferred' &&
-      asgn.endReason !== 'appointed_elsewhere' &&
-      asgn.endReason !== 'succeeded'
-    ) {
+    const silent = !asgn.endReason
+      ? false
+      : SILENT_END_REASONS.includes(asgn.endReason) || (asgn.endReason === 'died' && !!bishop.dateOfDeath)
+    if (asgn.endDate && !silent) {
       const reason = asgn.endReason
         ? asgn.endReason.charAt(0).toUpperCase() + asgn.endReason.slice(1).replace(/_/g, ' ')
         : 'Ended'
       events.push({
         date: asgn.endDate,
         nodeColor: EPISCOPAL_EVENT_COLOR,
-        label: `${reason} as ${roleLabel} of ${asgn.see.name}`,
+        label: `${reason} as ${title}`,
         detail: detailWithDate(asgn.endDate, seeLocation),
       })
+      endShown.add(asgn.id)
     }
+  }
+
+  // A recorded emeritus assignment means a retirement, even when the post he
+  // retired from has no end recorded — show it as one "Retired as …" line.
+  for (const e of emeritusAssignments) {
+    const from = timelineAssignments
+      .filter(a => a.seeId === e.seeId && a.startDate <= e.startDate)
+      .sort((x, y) => y.startDate.getTime() - x.startDate.getTime())[0]
+    if (from && endShown.has(from.id)) continue
+    const fromTitle = from
+      ? displayTitle(from)
+      : formatAssignmentTitle({ ...e, role: e.role === 'bishop_emeritus' ? 'diocesan_bishop' : e.role.replace(/_emeritus$/, '') })
+    events.push({
+      date: e.startDate,
+      nodeColor: EPISCOPAL_EVENT_COLOR,
+      label: `Retired as ${fromTitle}`,
+      detail: detailWithDate(e.startDate, formatSeeLocation(e.see)),
+    })
   }
 
   if (bishop.dateOfDeath) {

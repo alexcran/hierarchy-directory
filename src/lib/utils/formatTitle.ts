@@ -1,4 +1,45 @@
-import { ARCHBISHOP_TIER_SEE_TYPES, type SeeTypeLike } from './formatSeeName'
+import { ARCHBISHOP_TIER_SEE_TYPES, formatSeeName, type SeeTypeLike } from './formatSeeName'
+
+// Roles whose formatRoleTitle already names the see ("President of X").
+const ROLES_WITH_SEE_IN_TITLE = new Set([
+  'curial_president', 'curial_member', 'papal_legate', 'vicar_general', 'archpriest',
+])
+
+/**
+ * Full title for an assignment, e.g. "Auxiliary Bishop of Washington",
+ * "Prefect of the Dicastery for Bishops", "Apostolic Nuncio to Brazil".
+ * titleOverride always wins.
+ */
+export function formatAssignmentTitle(a: {
+  role: string
+  titleOverride?: string | null
+  see: { name: string; seeType: SeeTypeLike; namePrefixOverride?: string | null }
+}): string {
+  if (a.titleOverride) return a.titleOverride
+  const seeName = formatSeeName(a.see.name, a.see.seeType, a.see.namePrefixOverride)
+  const role = formatRoleTitle(a.role.replace(/_emeritus$/, ''), seeName, a.see.seeType)
+  const emeritus = a.role.endsWith('_emeritus') ? ' Emeritus' : ''
+  if (ROLES_WITH_SEE_IN_TITLE.has(a.role)) return role
+  switch (a.see.seeType) {
+    case 'NUNCIATURE':
+      return `${role}${emeritus} to ${a.see.name}`
+    case 'VATICAN_ENTITY':
+    case 'MILITARY_ORDINARIATE':
+    case 'PERSONAL_ORDINARIATE':
+      return `${role}${emeritus} of the ${a.see.name.replace(/^the /i, '')}`
+    case 'HOLY_SEE':
+      return `${role}${emeritus} of the Holy See`
+    default:
+      // namePrefixOverride replaces the "of" in "Diocese of X" (formatSeeName), so it does here too
+      return `${role}${emeritus} ${a.see.namePrefixOverride ?? 'of'} ${a.see.name}`
+  }
+}
+
+/** "Titular Bishop of Ucres" / "Titular Archbishop of Vosinium", or null. */
+export function formatTitularTitle(a: { titularSee?: string | null; titularArchbishop?: boolean }): string | null {
+  if (!a.titularSee) return null
+  return `Titular ${a.titularArchbishop ? 'Archbishop' : 'Bishop'} of ${a.titularSee}`
+}
 
 export function formatRoleTitle(role: string, seeName: string, seeType?: SeeTypeLike | null): string {
   switch (role) {

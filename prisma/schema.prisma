@@ -258,6 +258,12 @@ model Assignment {
   startReason    String    @map("start_reason") @db.VarChar(50)
   endReason      String?   @map("end_reason") @db.VarChar(50)
   appointingPope String?   @map("appointing_pope") @db.VarChar(50)
+  // Titular see granted with this appointment (auxiliaries, curial officials,
+  // nuncios) — place name only, e.g. "Ucres". It lapses with the assignment, so
+  // it lives here rather than as its own See/Assignment.
+  titularSee         String?  @map("titular_see") @db.VarChar(200)
+  // "Titular Archbishop of …" (personal archiepiscopal rank) vs "Titular Bishop of …"
+  titularArchbishop  Boolean  @default(false) @map("titular_archbishop")
   isCurrent      Boolean   @map("is_current")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
