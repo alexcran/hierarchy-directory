@@ -41,6 +41,41 @@ export function getPopeForDate(date: Date): PopeName | null {
   return null
 }
 
+// Start reasons that are a papal act. Excludes 'retired' (emeritus) and
+// 'succeeded' (a coadjutor succeeds automatically; his pope is the one who named him coadjutor).
+const PAPAL_START_REASONS = ['appointed', 'transferred', 'elected']
+
+/**
+ * The pope who made this appointment: the value set by hand on the assignment,
+ * otherwise the pope reigning on its start date. Null for assignments that
+ * aren't papal appointments (emeritus status, coadjutor succession).
+ */
+export function effectiveAppointingPope(a: {
+  appointingPope: string | null
+  startDate: Date | string
+  startReason: string
+  role: string
+}): { pope: string; derived: boolean } | null {
+  if (a.appointingPope) return { pope: a.appointingPope, derived: false }
+  if (a.role.endsWith('_emeritus') || !PAPAL_START_REASONS.includes(a.startReason)) return null
+  const start = typeof a.startDate === 'string' ? new Date(`${a.startDate.slice(0, 10)}T00:00:00Z`) : a.startDate
+  if (Number.isNaN(start.getTime())) return null
+  const pope = getPopeForDate(start)
+  return pope ? { pope, derived: true } : null
+}
+
+/**
+ * The pope who first appointed someone to the episcopate, given their earliest
+ * episcopal assignment: its appointing pope (hand-set value wins), falling back
+ * to the reign on its start date.
+ */
+export function elevatedByPopeFor(
+  first: { appointingPope: string | null; startDate: Date; startReason: string; role: string } | undefined | null,
+): string | null {
+  if (!first) return null
+  return effectiveAppointingPope(first)?.pope ?? getPopeForDate(first.startDate)
+}
+
 /** Returns the inclusive reign dates (UTC midnight) for a pope, or null if unknown. */
 export function getDateRangeForPope(popeName: string): { start: Date; end: Date | null } | null {
   const reign = PAPAL_REIGNS.find(r => r.name === popeName)

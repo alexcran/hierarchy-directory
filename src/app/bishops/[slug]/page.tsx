@@ -14,6 +14,7 @@ import { formatRoleTitle } from '@/lib/utils/formatTitle'
 import { computeStyleOfAddress, getStyleOfAddressColor } from '@/lib/utils/styleOfAddress'
 import { formatCardinalateEndReason, formatLaicizationReason, isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
 import { isElectRole } from '@/lib/utils/roles'
+import { effectiveAppointingPope } from '@/lib/utils/papalReigns'
 
 export const dynamic = 'force-dynamic'
 
@@ -335,11 +336,12 @@ function buildTimeline(bishop: NonNullable<Awaited<ReturnType<typeof getBishopBy
     const appointedLabel = isElectRole(asgn.role)
       ? `Appointed ${roleLabel}`
       : `Appointed ${roleLabel} of ${asgn.see.name}`
+    const appointedBy = effectiveAppointingPope(asgn)
     events.push({
       date: asgn.startDate,
       nodeColor: EPISCOPAL_EVENT_COLOR,
       label: appointedLabel,
-      detail: detailWithDate(asgn.startDate, seeLocation),
+      detail: [detailWithDate(asgn.startDate, seeLocation), appointedBy && `by Pope ${appointedBy.pope}`].filter(Boolean).join(' · '),
       href: `/dioceses/${asgn.see.slug}`,
     })
     if (asgn.installedDate) {
@@ -707,6 +709,19 @@ export default async function BishopDetailPage({ params }: { params: { slug: str
               <div className="flex gap-2 text-sm font-body">
                 <dt className="text-text-tertiary w-36 flex-shrink-0">Ordained bishop</dt>
                 <dd className="text-text-primary">{fmtDate(bishop.consecrations[0].date)}</dd>
+              </div>
+            )}
+            {bishop.elevatedByPope && (
+              <div className="flex gap-2 text-sm font-body">
+                <dt className="text-text-tertiary w-36 flex-shrink-0">Appointed bishop by</dt>
+                <dd>
+                  <Link
+                    href={`/bishops?pope=${encodeURIComponent(bishop.elevatedByPope)}`}
+                    className="text-text-primary hover:text-burgundy transition-colors"
+                  >
+                    Pope {bishop.elevatedByPope}
+                  </Link>
+                </dd>
               </div>
             )}
             {bishop.dateOfDeath && (

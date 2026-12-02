@@ -10,6 +10,7 @@ interface Props {
   religiousOrders: ReligiousOrderOption[]
   verificationStatus: string
   scope: string
+  elevatedByPope: string | null
   onFieldSaved: (field: string, value: string) => void
   onMetaSaved: (field: 'verificationStatus' | 'scope', value: string) => void
 }
@@ -46,6 +47,19 @@ const FIELDS: FieldDef[] = [
   { key: 'wikipediaUrl', label: 'Wikipedia URL', type: 'url' },
 ]
 
+/** Read-only: derived from the first episcopal assignment, so it's corrected by fixing that assignment. */
+export function ElevatedByPopeRow({ pope }: { pope: string | null }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2 border-b border-border">
+      <span className="font-body text-xs text-text-tertiary pt-0.5">Appointed bishop by</span>
+      <span className="text-right">
+        <span className="block font-body text-sm text-text-primary">{pope ? `Pope ${pope}` : '—'}</span>
+        <span className="block font-body text-[11px] text-text-tertiary">From his first episcopal assignment</span>
+      </span>
+    </div>
+  )
+}
+
 async function patchField(personId: string, field: string, value: string) {
   const res = await fetch(`/api/admin/bishops/${personId}`, {
     method: 'PATCH',
@@ -58,7 +72,7 @@ async function patchField(personId: string, field: string, value: string) {
 // Compact per-field inline-edit Identity section for the CRM panel. Fields
 // with a value show first; empty ones hide behind "+ Show empty fields" so
 // the section doesn't waste space on a mostly-blank record.
-export function PanelIdentitySection({ personId, formData, religiousOrders, verificationStatus, scope, onFieldSaved, onMetaSaved }: Props) {
+export function PanelIdentitySection({ personId, formData, religiousOrders, verificationStatus, scope, elevatedByPope, onFieldSaved, onMetaSaved }: Props) {
   const { showToast } = useToast()
   const [showEmpty, setShowEmpty] = useState(false)
 
@@ -118,6 +132,8 @@ export function PanelIdentitySection({ personId, formData, religiousOrders, veri
           </select>
         </div>
       </div>
+
+      <ElevatedByPopeRow pope={elevatedByPope} />
 
       {populated.map((f) => (
         <InlineEditRow

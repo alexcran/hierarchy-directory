@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { SeePicker } from '@/components/admin/SeePicker'
 import { convertElectRole, isElectRole, toEmeritusRole } from '@/lib/utils/roles'
+import { effectiveAppointingPope, POPE_NAMES } from '@/lib/utils/papalReigns'
 
 const ROLES = [
   'ordinary', 'diocesan_bishop', 'archbishop', 'auxiliary', 'coadjutor',
@@ -336,6 +337,10 @@ export function AssignmentsEditor({ personId, initial }: Props) {
                   <span className="font-semibold">{roleLabel(a.role)}</span>
                   {a.seeName && <> · {a.seeName}</>}
                   <span className="text-text-tertiary"> · {dateRange(a)}</span>
+                  {(() => {
+                    const by = effectiveAppointingPope(a)
+                    return by ? <span className="text-text-tertiary"> · {by.pope}</span> : null
+                  })()}
                 </span>
                 <span className="flex items-center gap-3 flex-shrink-0">
                   {a.isCurrent && a.id && (
@@ -408,13 +413,18 @@ export function AssignmentsEditor({ personId, initial }: Props) {
 
               <div>
                 <FieldLabel>Appointing Pope</FieldLabel>
-                <input
-                  type="text"
-                  value={a.appointingPope}
-                  onChange={e => update(i, { appointingPope: e.target.value })}
-                  placeholder="e.g. Leo XIV"
-                  className={inputClass()}
-                />
+                {(() => {
+                  const auto = effectiveAppointingPope({ ...a, appointingPope: null })
+                  const options = Array.from(new Set([...[...POPE_NAMES].reverse(), ...(a.appointingPope ? [a.appointingPope] : [])]))
+                  return (
+                    <select value={a.appointingPope} onChange={e => update(i, { appointingPope: e.target.value })} className={selectClass()}>
+                      <option value="">
+                        {auto ? `Automatic — ${auto.pope} (from appointed date)` : 'Automatic — not a papal appointment'}
+                      </option>
+                      {options.map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  )
+                })()}
               </div>
 
               {/* End assignment mode */}

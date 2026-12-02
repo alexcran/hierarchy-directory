@@ -1,9 +1,8 @@
 /**
  * Backfills Person.elevatedByPope (migration 20261201120000_add_elevated_by_pope)
  * from each person's earliest episcopal appointment — the earliest Assignment
- * by startDate among EPISCOPAL_APPOINTMENT_ROLES — mapped through the papal
- * reign table. Deliberately ignores Assignment.appointingPope, which is
- * unreliable import data.
+ * by startDate among EPISCOPAL_APPOINTMENT_ROLES. Uses that assignment's
+ * appointingPope when set by hand, otherwise the pope reigning on its start date.
  *
  * Safe to re-run; the admin API keeps the value current afterwards via
  * recomputeElevatedByPope().
@@ -11,11 +10,11 @@
  * Usage: npx tsx scripts/backfill-elevated-by-pope.ts [--dry-run]
  */
 
-import 'dotenv/config'
+import './load-env'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { EPISCOPAL_APPOINTMENT_ROLES } from '../src/lib/utils/roles'
-import { getPopeForDate } from '../src/lib/utils/papalReigns'
+import { elevatedByPopeFor } from '../src/lib/utils/papalReigns'
 
 const adapter = new PrismaPg(process.env.DATABASE_URL!)
 const prisma = new PrismaClient({ adapter })
@@ -32,7 +31,7 @@ async function main() {
         where: { role: { in: EPISCOPAL_APPOINTMENT_ROLES } },
         orderBy: { startDate: 'asc' },
         take: 1,
-        select: { startDate: true },
+        select: { appointingPope: true, startDate: true, startReason: true, role: true },
       },
     },
   })
@@ -43,7 +42,7 @@ async function main() {
 
   for (const p of people) {
     const first = p.assignments[0]
-    const value = first ? getPopeForDate(first.startDate) : null
+    const value = elevatedByPopeFor(first)
     if (!value) {
       unresolved.push(`${p.firstName} ${p.lastName}${first ? ` (first episcopal start ${first.startDate.toISOString().slice(0, 10)})` : ' (no episcopal assignment)'}`)
     }
