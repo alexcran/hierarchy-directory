@@ -47,3 +47,6 @@ scripts/logs/
 .agents/
 .cl*/
 .co*/
+
+# local dev server logs
+tmp-next-dev*.log
