@@ -27,6 +27,8 @@ interface AssignmentData {
   startReason: string
   endReason: string
   appointingPope: string
+  titularSee: string
+  titularArchbishop: boolean
   isCurrent: boolean
 }
 
@@ -52,7 +54,7 @@ function blank(personId: string): LocalAssignment {
   void personId
   return {
     id: null, seeId: '', seeName: '', role: 'ordinary', titleOverride: '',
-    startDate: '', installedDate: '', endDate: '', startReason: 'appointed', endReason: '', appointingPope: '', isCurrent: true,
+    startDate: '', installedDate: '', endDate: '', startReason: 'appointed', endReason: '', appointingPope: '', titularSee: '', titularArchbishop: false, isCurrent: true,
     isEndingMode: false, endDateDraft: '', endReasonDraft: 'retired',
     status: 'idle', error: '',
   }
@@ -70,6 +72,8 @@ export interface AssignmentRow {
   startReason: string
   endReason: string | null
   appointingPope: string | null
+  titularSee: string | null
+  titularArchbishop: boolean
   isCurrent: boolean
 }
 
@@ -80,6 +84,7 @@ function toLocal(a: AssignmentRow): LocalAssignment {
     installedDate: a.installedDate ?? '', endDate: a.endDate ?? '',
     startReason: a.startReason, endReason: a.endReason ?? '',
     appointingPope: a.appointingPope ?? '',
+    titularSee: a.titularSee ?? '', titularArchbishop: a.titularArchbishop,
     isCurrent: a.isCurrent, isEndingMode: false, endDateDraft: '', endReasonDraft: 'retired',
     status: 'idle', error: '',
   }
@@ -184,6 +189,7 @@ export function AssignmentsEditor({ personId, initial }: Props) {
       installedDate: a.installedDate || null,
       endDate: a.endDate || null, startReason: a.startReason,
       endReason: a.endReason || null, appointingPope: a.appointingPope || null,
+      titularSee: a.titularSee.trim() || null, titularArchbishop: a.titularArchbishop,
       isCurrent: a.isCurrent,
     }
     try {
@@ -269,6 +275,8 @@ export function AssignmentsEditor({ personId, initial }: Props) {
         seeId: emeritusPrompt.seeId,
         role: emeritusPrompt.role,
         titleOverride: null,
+        titularSee: null,
+        titularArchbishop: false,
         startDate: emeritusPrompt.startDate,
         endDate: null,
         startReason: emeritusPrompt.startReason,
@@ -288,6 +296,8 @@ export function AssignmentsEditor({ personId, initial }: Props) {
         seeName: emeritusPrompt.seeName,
         role: emeritusPrompt.role,
         titleOverride: null,
+        titularSee: null,
+        titularArchbishop: false,
         startDate: emeritusPrompt.startDate,
         installedDate: null,
         endDate: null,
@@ -425,6 +435,34 @@ export function AssignmentsEditor({ personId, initial }: Props) {
                     </select>
                   )
                 })()}
+              </div>
+
+              {/* Titular see lapses with the assignment, so it's stored here, not as its own assignment */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <FieldLabel>Titular see</FieldLabel>
+                  <input
+                    type="text"
+                    value={a.titularSee}
+                    onChange={e => update(i, { titularSee: e.target.value })}
+                    placeholder="e.g. Ucres (auxiliaries, curia, nuncios)"
+                    className={inputClass()}
+                  />
+                  <label className="flex items-center gap-2 mt-1.5 text-xs font-body text-text-secondary">
+                    <input type="checkbox" checked={a.titularArchbishop} onChange={e => update(i, { titularArchbishop: e.target.checked })} />
+                    Titular Archbishop (personal rank)
+                  </label>
+                </div>
+                <div>
+                  <FieldLabel>Title override</FieldLabel>
+                  <input
+                    type="text"
+                    value={a.titleOverride}
+                    onChange={e => update(i, { titleOverride: e.target.value })}
+                    placeholder="Only if the generated title is wrong"
+                    className={inputClass()}
+                  />
+                </div>
               </div>
 
               {/* End assignment mode */}

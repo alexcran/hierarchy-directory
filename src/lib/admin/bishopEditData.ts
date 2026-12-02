@@ -140,6 +140,8 @@ export async function getBishopEditData(id: string): Promise<BishopEditData | nu
     startReason:   a.startReason,
     endReason:     a.endReason,
     appointingPope: a.appointingPope,
+    titularSee:    a.titularSee,
+    titularArchbishop: a.titularArchbishop,
     isCurrent:     a.isCurrent,
   }))
 
