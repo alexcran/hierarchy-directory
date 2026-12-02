@@ -13,6 +13,8 @@ export interface FilterOptions {
   rites: { id: string; name: string; type: string }[]
   dioceses: { id: string; name: string; seeType: SeeTypeLike; namePrefixOverride: string | null; stateRegion: string | null }[]
   provinces: { id: string; name: string; seeType: SeeTypeLike; namePrefixOverride: string | null; stateRegion: string | null }[]
+  /** Popes who elevated at least one person in the directory, most recent first */
+  appointmentPopes?: string[]
 }
 
 interface FilterPanelProps {
@@ -538,12 +540,9 @@ export function FilterPanel({
             className="w-full h-8 px-2 text-sm font-body text-text-primary bg-white border border-border rounded-md focus:outline-none focus:ring-1 focus:ring-burgundy/40 focus:border-burgundy"
           >
             <option value="">Any pope</option>
-            <option value="Francis">Francis</option>
-            <option value="Benedict XVI">Benedict XVI</option>
-            <option value="John Paul II">John Paul II</option>
-            <option value="John Paul I">John Paul I</option>
-            <option value="Paul VI">Paul VI</option>
-            <option value="John XXIII">John XXIII</option>
+            {(filterOptions.appointmentPopes ?? []).map(name => (
+              <option key={name} value={name}>{name}</option>
+            ))}
           </select>
         </FilterGroup>
 

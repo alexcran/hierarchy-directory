@@ -125,6 +125,12 @@ model Person {
   diocesanBioUrl      String?   @map("diocesan_bio_url") @db.VarChar(500)
   nationality         String?   @db.VarChar(100)
   bioSummary          String?   @map("bio_summary") @db.Text
+  // Pope who reigned when this person was first appointed to an episcopal
+  // role (their earliest Assignment by startDate among episcopal roles).
+  // Derived/backfilled — see src/lib/utils/papalReigns.ts and
+  // scripts/backfill-elevated-by-pope.ts. Not tied to any single Assignment,
+  // since a bishop keeps this value across later transfers.
+  elevatedByPope      String?   @map("elevated_by_pope") @db.VarChar(50)
   verificationStatus  VerificationStatus @default(UNVERIFIED) @map("verification_status")
   scope               EntityScope        @default(COVERED) @map("scope")
   createdAt           DateTime  @default(now()) @map("created_at")
@@ -146,6 +152,7 @@ model Person {
 
   @@index([lastName], map: "idx_person_last_name")
   @@index([riteId], map: "idx_person_rite")
+  @@index([elevatedByPope], map: "idx_person_elevated_by_pope")
   @@map("person")
 }
 

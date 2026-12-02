@@ -36,21 +36,10 @@ export interface BishopsFilters {
   ageMin?: number
   /** Maximum age in whole years */
   ageMax?: number
-  /** Name of appointing pope (derives date range from assignment startDate) */
+  /** Pope who first elevated the person to the episcopate (Person.elevatedByPope) */
   appointmentPope?: string
   ordinationAfter?: number
   ordinationBefore?: number
-}
-
-// Roles that are emeritus / retired-in-place; bishops holding only these are
-// not subject to the mandatory-resignation rule at age 75.
-const POPE_REIGNS: Record<string, { start: Date; end: Date }> = {
-  'Francis':       { start: new Date('2013-03-13'), end: new Date('9999-12-31') },
-  'Benedict XVI':  { start: new Date('2005-04-19'), end: new Date('2013-02-28') },
-  'John Paul II':  { start: new Date('1978-10-16'), end: new Date('2005-04-02') },
-  'John Paul I':   { start: new Date('1978-08-26'), end: new Date('1978-09-28') },
-  'Paul VI':       { start: new Date('1963-06-21'), end: new Date('1978-08-06') },
-  'John XXIII':    { start: new Date('1958-10-28'), end: new Date('1963-06-03') },
 }
 
 // ─── WHERE builders ───────────────────────────────────────────────────────────
@@ -133,18 +122,9 @@ function buildBaseWhere(
   }
 
   if (filters.appointmentPope) {
-    const reign = POPE_REIGNS[filters.appointmentPope]
-    if (reign) {
-      and.push({
-        assignments: {
-          some: {
-            isCurrent: true,
-            role: { notIn: EMERITUS_ROLES },
-            startDate: { gte: reign.start, lte: reign.end },
-          },
-        },
-      })
-    }
+    // Derived from the earliest episcopal appointment date, not the per-assignment
+    // appointingPope string — see scripts/backfill-elevated-by-pope.ts.
+    and.push({ elevatedByPope: filters.appointmentPope })
   }
 
   if (filters.ordinationAfter) {
@@ -366,14 +346,14 @@ function toListItem(p: ListRaw): BishopListItem {
   }
 }
 
-function assignmentEventTime(a: ListRaw['assignments'][number]): number {
-  return (a.installedDate ?? a.startDate).getTime()
-}
-
-function latestMovementEventTime(p: ListRaw): number {
-  const assignmentTime = Math.max(0, ...p.assignments.map(assignmentEventTime))
-  const consecrationTime = p.consecrations[0]?.date.getTime() ?? 0
-  return Math.max(assignmentTime, consecrationTime)
+// Appointment date of the person's most recent current, non-emeritus assignment,
+// or null if they hold none (retired/deceased). Emeritus assignments are excluded
+// because their startDate is a retirement date, which would float retirees to the top.
+function currentAppointmentTime(p: ListRaw): number | null {
+  const times = p.assignments
+    .filter(a => a.isCurrent && !EMERITUS_ROLES.includes(a.role))
+    .map(a => a.startDate.getTime())
+  return times.length ? Math.max(...times) : null
 }
 
 export async function getBishops(
@@ -438,10 +418,15 @@ export async function getBishops(
   const pageBishops = isInMemorySort
     ? bishops
         .sort((a, b) => {
-          const ta = latestMovementEventTime(a)
-          const tb = latestMovementEventTime(b)
-          const timeDiff = dir === 'desc' ? tb - ta : ta - tb
-          if (timeDiff !== 0) return timeDiff
+          const ta = currentAppointmentTime(a)
+          const tb = currentAppointmentTime(b)
+          // People with no current appointment sort last in either direction.
+          if (ta === null || tb === null) {
+            if (ta !== tb) return ta === null ? 1 : -1
+          } else {
+            const timeDiff = dir === 'desc' ? tb - ta : ta - tb
+            if (timeDiff !== 0) return timeDiff
+          }
           return a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName)
         })
         .slice((page - 1) * perPage, page * perPage)
