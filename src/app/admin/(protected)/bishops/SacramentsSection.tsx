@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { getPopeForDate } from '@/lib/utils/papalReigns'
 import { OrdinationEditor, type OrdinationData } from './[id]/OrdinationEditor'
 import { ConsecrationEditor, type ConsecrationData } from './[id]/ConsecrationEditor'
 import { CardinalateEditor, type CardinalateData } from './[id]/CardinalateEditor'
@@ -41,6 +42,7 @@ function SummaryRow({ label, detail, actionLabel, onEdit, isEditing }: { label: 
 // click idiom VaticanEventsEditor already used at the row level, applied here
 // at the section level.
 export function SacramentsSection({ personId, ordination, consecration, cardinalate, education, vaticanEvents }: Props) {
+  const creatingPope = cardinalate?.dateCreated ? getPopeForDate(new Date(`${cardinalate.dateCreated}T00:00:00Z`)) : null
   const [editing, setEditing] = useState<Editing>(null)
 
   function toggle(key: Exclude<Editing, null>) {
@@ -73,7 +75,7 @@ export function SacramentsSection({ personId, ordination, consecration, cardinal
         <>
           <SummaryRow
             label="Created cardinal"
-            detail={fmtDate(cardinalate.dateCreated) ?? 'Not recorded'}
+            detail={cardinalate.dateCreated ? [fmtDate(cardinalate.dateCreated), creatingPope && `by Pope ${creatingPope}`].filter(Boolean).join(' · ') : 'Not recorded'}
             onEdit={() => toggle('cardinalate')}
             isEditing={editing === 'cardinalate'}
           />

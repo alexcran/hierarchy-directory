@@ -14,7 +14,7 @@ import { formatRoleTitle } from '@/lib/utils/formatTitle'
 import { computeStyleOfAddress, getStyleOfAddressColor } from '@/lib/utils/styleOfAddress'
 import { formatCardinalateEndReason, formatLaicizationReason, isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
 import { isElectRole } from '@/lib/utils/roles'
-import { effectiveAppointingPope } from '@/lib/utils/papalReigns'
+import { effectiveAppointingPope, getPopeForDate } from '@/lib/utils/papalReigns'
 
 export const dynamic = 'force-dynamic'
 
@@ -306,6 +306,8 @@ function buildTimeline(bishop: NonNullable<Awaited<ReturnType<typeof getBishopBy
           ? `Cardinal-${bishop.cardinalate.cardinalOrder.charAt(0).toUpperCase() + bishop.cardinalate.cardinalOrder.slice(1)}`
           : null,
         bishop.cardinalate.titularChurch,
+        // Cardinals are created at a consistory, so the reigning pope is always the one who created them.
+        getPopeForDate(bishop.cardinalate.dateCreated) && `by Pope ${getPopeForDate(bishop.cardinalate.dateCreated)}`,
       ].filter(Boolean).join(' · '),
     })
     if (bishop.cardinalate.dateEnded) {
