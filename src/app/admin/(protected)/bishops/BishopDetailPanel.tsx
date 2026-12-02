@@ -133,6 +133,7 @@ export function BishopDetailPanel({ personId, onClose, onChanged }: Props) {
             religiousOrders={data.religiousOrders}
             verificationStatus={data.verificationStatus}
             scope={data.scope}
+            elevatedByPope={data.elevatedByPope}
             onFieldSaved={setFormField}
             onMetaSaved={(field, value) => { setData((prev) => (prev ? { ...prev, [field]: value } : prev)); onChanged() }}
           />

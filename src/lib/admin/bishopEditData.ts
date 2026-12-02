@@ -61,6 +61,8 @@ export interface BishopEditData {
   rank: 'Cardinal' | 'Archbishop' | 'Bishop'
   verificationStatus: string
   scope: string
+  /** Pope who first appointed him to the episcopate — derived from his first episcopal assignment */
+  elevatedByPope: string | null
   portraitUrl: string | null
   photoCredit: string | null
   formData: Record<string, string | null>
@@ -199,6 +201,7 @@ export async function getBishopEditData(id: string): Promise<BishopEditData | nu
     rank,
     verificationStatus: typedPerson.verificationStatus,
     scope: typedPerson.scope,
+    elevatedByPope: typedPerson.elevatedByPope,
     portraitUrl: typedPerson.portraitUrl,
     photoCredit: typedPerson.photoCredit,
     formData,

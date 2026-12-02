@@ -13,6 +13,7 @@ import { ConsecrationEditor } from './ConsecrationEditor'
 import { EducationEditor } from './EducationEditor'
 import { VaticanEventsEditor } from './VaticanEventsEditor'
 import { Section } from './Section'
+import { ElevatedByPopeRow } from '../PanelIdentitySection'
 import { BreadcrumbSetter } from '@/components/admin/BreadcrumbSetter'
 import { BishopPortrait } from '@/components/bishop/BishopPortrait'
 
@@ -105,6 +106,9 @@ export default async function BishopEditPage({ params }: { params: { id: string 
 
       <div className="space-y-8">
         <Section id="identity" title="Identity">
+          <div className="mb-4 max-w-md">
+            <ElevatedByPopeRow pope={data.elevatedByPope} />
+          </div>
           <BishopEditForm person={data.formData} religiousOrders={data.religiousOrders} />
         </Section>
 
