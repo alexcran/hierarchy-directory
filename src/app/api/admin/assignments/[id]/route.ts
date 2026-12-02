@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { adminAuthCheck } from '@/lib/admin-auth'
+import { recomputeElevatedByPope } from '@/lib/admin/elevatedByPope'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const { error } = await adminAuthCheck()
@@ -23,6 +24,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       isCurrent:     body.isCurrent      !== undefined ? body.isCurrent     : undefined,
     },
   })
+  await recomputeElevatedByPope(assignment.personId)
 
   return NextResponse.json(assignment)
 }
@@ -31,6 +33,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   const { error } = await adminAuthCheck()
   if (error) return error
 
-  await prisma.assignment.delete({ where: { id: params.id } })
+  const deleted = await prisma.assignment.delete({ where: { id: params.id } })
+  await recomputeElevatedByPope(deleted.personId)
   return NextResponse.json({ ok: true })
 }

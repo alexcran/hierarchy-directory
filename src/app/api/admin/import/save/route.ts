@@ -4,6 +4,7 @@ import { adminAuthCheck } from '@/lib/admin-auth'
 import { createSupabaseAdminClient } from '@/lib/supabase-admin'
 import { slugify, slugifyPerson } from '@/lib/utils/slugify'
 import { isSeeTypeLike } from '@/lib/utils/seeTypes'
+import { recomputeElevatedByPope } from '@/lib/admin/elevatedByPope'
 
 export const dynamic = 'force-dynamic'
 
@@ -187,6 +188,7 @@ async function saveBishop(body: Record<string, unknown>) {
       })
     }
   }
+  await recomputeElevatedByPope(person.id)
 
   if (body.importImage && clean(body.imageUrl) && !person.portraitUrl) {
     const portraitUrl = await uploadRemoteImage(clean(body.imageUrl) ?? '', PORTRAIT_BUCKET, person.id, ['image/jpeg', 'image/png'])

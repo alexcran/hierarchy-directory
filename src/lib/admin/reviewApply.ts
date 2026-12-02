@@ -1,6 +1,7 @@
 import type { DataReview, Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { slugify, slugifyPerson } from '@/lib/utils/slugify'
+import { recomputeElevatedByPope } from './elevatedByPope'
 import { getFieldKind, coerceFieldValue, PERSON_FIELDS, SEE_FIELDS, ASSIGNMENT_FIELDS, type FieldKind } from './dataReviewFields'
 
 async function defaultRiteId(): Promise<string> {
@@ -119,6 +120,7 @@ async function createSuggestedAssignment(data: Record<string, unknown>): Promise
       isCurrent: (fields.isCurrent as boolean | undefined) ?? true,
     } as Prisma.AssignmentUncheckedCreateInput,
   })
+  await recomputeElevatedByPope(personId)
   return assignment.id
 }
 
@@ -171,10 +173,11 @@ export async function applyReviewApproval(
         })
       } else {
         // Assignment has no verificationStatus field.
-        await prisma.assignment.update({
+        const updated = await prisma.assignment.update({
           where: { id: review.entityId },
           data: { [review.field]: value } as Prisma.AssignmentUpdateInput,
         })
+        await recomputeElevatedByPope(updated.personId)
       }
       return { reviewUpdate }
     }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { adminAuthCheck } from '@/lib/admin-auth'
+import { recomputeElevatedByPope } from '@/lib/admin/elevatedByPope'
 
 export async function POST(req: NextRequest) {
   const { error } = await adminAuthCheck()
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
       isCurrent:     body.isCurrent ?? true,
     },
   })
+  await recomputeElevatedByPope(assignment.personId)
 
   return NextResponse.json(assignment)
 }

@@ -11,7 +11,7 @@ import type { FilterOptions } from '@/components/filters/FilterPanel'
 import { BishopCardSkeleton } from '@/components/ui/Skeleton'
 
 const SORT_OPTIONS = [
-  { value: 'appointment_date', label: 'Recently moved' },
+  { value: 'appointment_date', label: 'Appointment date' },
   { value: 'last_name', label: 'Last name' },
   { value: 'see', label: 'See' },
   { value: 'consecration_date', label: 'Consecration date' },
@@ -158,7 +158,12 @@ function BishopsPageContent() {
               </select>
               <button
                 onClick={() => setFilters({ dir: filters.dir === 'desc' ? 'asc' : 'desc' })}
-                aria-label={filters.dir === 'desc' ? 'Sort descending' : 'Sort ascending'}
+                aria-label={
+                  filters.sort === 'appointment_date'
+                    ? filters.dir === 'desc' ? 'Newest first' : 'Oldest first'
+                    : filters.dir === 'desc' ? 'Sort descending' : 'Sort ascending'
+                }
+                title={filters.sort === 'appointment_date' ? (filters.dir === 'desc' ? 'Newest first' : 'Oldest first') : undefined}
                 className="p-1.5 border border-border rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface transition-colors flex-shrink-0"
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
