@@ -40,6 +40,7 @@ export function ReviewDetailPanel({ review, onClose, onChanged, onAdvance }: Pro
   const [confirmBatchAction, setConfirmBatchAction] = useState<'APPROVED' | 'REJECTED' | null>(null)
   const [batchBusy, setBatchBusy] = useState(false)
   const { scrolled, onScroll } = useScrolledPast()
+  const undecidedCount = batchSiblings?.filter((s) => s.status === 'PENDING' || s.status === 'DEFERRED').length ?? 0
 
   useEffect(() => {
     setReviewerNotes(review.reviewerNotes ?? '')
@@ -196,10 +197,10 @@ export function ReviewDetailPanel({ review, onClose, onChanged, onAdvance }: Pro
           </button>
         </div>
 
-        {batchSiblings && batchSiblings.length > 1 && (
+        {batchSiblings && batchSiblings.length > 1 && undecidedCount > 0 && (
           <div className="flex gap-3 pt-2 border-t border-border">
             <button onClick={() => setConfirmBatchAction('APPROVED')} className="text-sm font-body font-semibold text-burgundy hover:underline">
-              Approve all {batchSiblings.length} in batch
+              Approve all {undecidedCount} undecided in batch
             </button>
             <button onClick={() => setConfirmBatchAction('REJECTED')} className="text-sm font-body text-text-secondary hover:underline">
               Reject all
@@ -211,7 +212,7 @@ export function ReviewDetailPanel({ review, onClose, onChanged, onAdvance }: Pro
       <ConfirmDialog
         open={confirmBatchAction !== null}
         title={confirmBatchAction === 'APPROVED' ? 'Approve entire batch?' : 'Reject entire batch?'}
-        message={`This will ${confirmBatchAction === 'APPROVED' ? 'approve and auto-apply' : 'reject'} all ${batchSiblings?.length ?? 0} reviews in this batch.`}
+        message={`This will ${confirmBatchAction === 'APPROVED' ? 'approve and auto-apply' : 'reject'} the ${undecidedCount} undecided reviews in this batch.`}
         confirmLabel={confirmBatchAction === 'APPROVED' ? 'Approve all' : 'Reject all'}
         busy={batchBusy}
         onConfirm={() => confirmBatchAction && actBatch(confirmBatchAction)}

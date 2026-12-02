@@ -24,8 +24,10 @@ export async function PATCH(req: NextRequest) {
     if (status === 'PENDING') throw new Error('Cannot batch-transition reviews back to PENDING')
     const reviewerNotes = typeof body.reviewerNotes === 'string' && body.reviewerNotes ? body.reviewerNotes : null
 
-    const reviews = await prisma.dataReview.findMany({ where: { batchId } })
-    if (reviews.length === 0) return adminError('No reviews found for that batchId', 404)
+    // Only undecided items: re-approving an already-applied review would re-apply it,
+    // and an approve-all must not override items the reviewer individually rejected.
+    const reviews = await prisma.dataReview.findMany({ where: { batchId, status: { in: ['PENDING', 'DEFERRED'] } } })
+    if (reviews.length === 0) return adminError('No undecided reviews found for that batchId', 404)
 
     const ordered = [...reviews].sort((a, b) => ENTITY_TYPE_ORDER[a.entityType] - ENTITY_TYPE_ORDER[b.entityType])
 
