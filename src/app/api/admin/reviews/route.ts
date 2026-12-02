@@ -45,6 +45,8 @@ interface ResolvedEntity {
   name: string
   /** Link target in the admin panel — assignments are edited from their bishop's page. */
   href: string
+  /** The bishop whose record the review concerns (PERSON and ASSIGNMENT reviews) */
+  personId: string | null
 }
 
 async function resolveEntities(rows: RawReviewRow[]): Promise<Map<string, ResolvedEntity>> {
@@ -78,12 +80,12 @@ async function resolveEntities(rows: RawReviewRow[]): Promise<Map<string, Resolv
   ])
 
   const resolved = new Map<string, ResolvedEntity>()
-  for (const p of persons) resolved.set(p.id, { name: formatName(p, { honorific: false }), href: `/admin/bishops/${p.id}` })
-  for (const s of sees) resolved.set(s.id, { name: formatSeeName(s.name, s.seeType, s.namePrefixOverride), href: `/admin/dioceses/${s.id}` })
+  for (const p of persons) resolved.set(p.id, { name: formatName(p, { honorific: false }), href: `/admin/bishops/${p.id}`, personId: p.id })
+  for (const s of sees) resolved.set(s.id, { name: formatSeeName(s.name, s.seeType, s.namePrefixOverride), href: `/admin/dioceses/${s.id}`, personId: null })
   for (const a of assignments) {
     const personName = formatName(a.person, { honorific: false })
     const seeName = formatSeeName(a.see.name, a.see.seeType, a.see.namePrefixOverride)
-    resolved.set(a.id, { name: `${personName} — ${seeName}`, href: `/admin/bishops/${a.personId}` })
+    resolved.set(a.id, { name: `${personName} — ${seeName}`, href: `/admin/bishops/${a.personId}`, personId: a.personId })
   }
   return resolved
 }
@@ -136,7 +138,7 @@ export async function GET(req: NextRequest) {
     const entities = await resolveEntities(rows)
     const reviews = rows.map((row) => {
       const entity = row.entityId ? entities.get(row.entityId) : undefined
-      return { ...row, entityName: entity?.name ?? null, entityHref: entity?.href ?? null }
+      return { ...row, entityName: entity?.name ?? null, entityHref: entity?.href ?? null, entityPersonId: entity?.personId ?? null }
     })
 
     return NextResponse.json({

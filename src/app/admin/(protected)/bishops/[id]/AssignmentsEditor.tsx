@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { SeePicker } from '@/components/admin/SeePicker'
-import { convertElectRole, isElectRole } from '@/lib/utils/roles'
+import { convertElectRole, isElectRole, toEmeritusRole } from '@/lib/utils/roles'
 
 const ROLES = [
   'ordinary', 'diocesan_bishop', 'archbishop', 'auxiliary', 'coadjutor',
@@ -82,13 +82,6 @@ function toLocal(a: AssignmentRow): LocalAssignment {
     isCurrent: a.isCurrent, isEndingMode: false, endDateDraft: '', endReasonDraft: 'retired',
     status: 'idle', error: '',
   }
-}
-
-function toEmeritusRole(role: string): string | null {
-  if (role === 'auxiliary') return 'auxiliary_emeritus'
-  if (role === 'coadjutor') return 'coadjutor_emeritus'
-  if (role === 'ordinary' || role === 'diocesan_bishop') return 'bishop_emeritus'
-  return null
 }
 
 interface Props { personId: string; initial: AssignmentRow[] }

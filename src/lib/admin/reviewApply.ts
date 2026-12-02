@@ -2,6 +2,7 @@ import type { DataReview, Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { slugify, slugifyPerson } from '@/lib/utils/slugify'
 import { recomputeElevatedByPope } from './elevatedByPope'
+import { getResearch, type FixCreateAssignment, type FixUpdate, type ReviewFix } from '@/lib/research/types'
 import { getFieldKind, coerceFieldValue, PERSON_FIELDS, SEE_FIELDS, ASSIGNMENT_FIELDS, type FieldKind } from './dataReviewFields'
 
 async function defaultRiteId(): Promise<string> {
@@ -132,12 +133,15 @@ export interface ApplyResult {
 /**
  * Computes the side effects of transitioning a review to a new status — auto-applying
  * FIELD_DISCREPANCY/MISSING_DATA corrections and SUGGESTED_NEW_ENTITY creates per the
- * DataReview spec. Throws on invalid/unmappable input; callers surface that as a 400.
+ * DataReview spec, and any researched fix on DATA_INTEGRITY/RELATIONSHIP reviews
+ * (with the reviewer's edits in `fixOverride`). Throws on invalid/unmappable input;
+ * callers surface that as a 400.
  */
 export async function applyReviewApproval(
   review: DataReview,
   status: 'APPROVED' | 'REJECTED' | 'DEFERRED',
   reviewerNotes: string | null,
+  fixOverride?: unknown,
 ): Promise<ApplyResult> {
   const reviewUpdate: Prisma.DataReviewUpdateInput = {
     status,
@@ -196,8 +200,81 @@ export async function applyReviewApproval(
     }
 
     case 'RELATIONSHIP_DISCREPANCY':
-    case 'DATA_INTEGRITY':
-      // Requires manual intervention — just record the approval.
-      return { reviewUpdate }
+    case 'DATA_INTEGRITY': {
+      // No automatic fix unless research proposed one; otherwise just record the approval.
+      const research = getResearch(review.suggestedData)
+      if (!research?.fix || research.appliedAt) return { reviewUpdate }
+      const applied = await applyResearchFix(research.fix, fixOverride)
+      return {
+        reviewUpdate: {
+          ...reviewUpdate,
+          suggestedData: { research: { ...research, fix: applied, appliedAt: new Date().toISOString() } } as unknown as Prisma.InputJsonValue,
+        },
+      }
+    }
   }
+}
+
+/**
+ * Merges the reviewer's edits onto the researched fix and applies the included
+ * items in one transaction. Edits may only change values and include flags —
+ * which assignments/sees are touched always comes from the stored research.
+ */
+async function applyResearchFix(stored: ReviewFix, override: unknown): Promise<ReviewFix> {
+  const edits = (override && typeof override === 'object' ? override : {}) as Partial<ReviewFix>
+  const updates: FixUpdate[] = stored.updates.map((u, i) => {
+    const e = edits.updates?.[i]
+    return {
+      ...u,
+      to: typeof e?.to === 'string' ? e.to : u.to,
+      include: typeof e?.include === 'boolean' ? e.include : u.include,
+    }
+  })
+  const creates: FixCreateAssignment[] = stored.creates.map((c, i) => {
+    const e = edits.creates?.[i]
+    return {
+      ...c,
+      role: typeof e?.role === 'string' && e.role ? e.role : c.role,
+      startDate: typeof e?.startDate === 'string' && e.startDate ? e.startDate : c.startDate,
+      isCurrent: typeof e?.isCurrent === 'boolean' ? e.isCurrent : c.isCurrent,
+      include: typeof e?.include === 'boolean' ? e.include : c.include,
+    }
+  })
+
+  // Validate everything before writing anything.
+  const dataByAssignment = new Map<string, Record<string, unknown>>()
+  for (const u of updates.filter(x => x.include)) {
+    const kind = getFieldKind('ASSIGNMENT', u.field)
+    if (!kind) throw new Error(`Field "${u.field}" can't be changed from a review`)
+    const data = dataByAssignment.get(u.entityId) ?? {}
+    data[u.field] = coerceFieldValue(kind, u.to)
+    dataByAssignment.set(u.entityId, data)
+  }
+  for (const c of creates.filter(x => x.include)) {
+    if (Number.isNaN(new Date(c.startDate).getTime())) throw new Error(`Invalid start date: ${c.startDate}`)
+  }
+
+  const personIds = new Set(creates.filter(c => c.include).map(c => c.personId))
+  await prisma.$transaction(async (tx) => {
+    for (const [id, data] of Array.from(dataByAssignment.entries())) {
+      const updated = await tx.assignment.update({ where: { id }, data: data as Prisma.AssignmentUpdateInput })
+      personIds.add(updated.personId)
+    }
+    for (const c of creates.filter(x => x.include)) {
+      await tx.assignment.create({
+        data: {
+          personId: c.personId, seeId: c.seeId, role: c.role, startDate: new Date(c.startDate),
+          startReason: c.startReason, isCurrent: c.isCurrent,
+        },
+      })
+    }
+    // A sourced correction counts as partial verification.
+    await tx.person.updateMany({
+      where: { id: { in: Array.from(personIds) }, verificationStatus: 'UNVERIFIED' },
+      data: { verificationStatus: 'PARTIALLY_VERIFIED' },
+    })
+  })
+  for (const id of Array.from(personIds)) await recomputeElevatedByPope(id)
+
+  return { updates, creates }
 }

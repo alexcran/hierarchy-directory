@@ -9,6 +9,15 @@ export const EPISCOPAL_APPOINTMENT_ROLES = [
   'diocesan_bishop', 'archbishop', 'ordinary', 'bishop', 'auxiliary', 'coadjutor', ...ELECT_ROLES,
 ]
 
+/** The emeritus role someone holds after retiring from `role`, or null if none applies. */
+export function toEmeritusRole(role: string): string | null {
+  if (role === 'auxiliary') return 'auxiliary_emeritus'
+  if (role === 'coadjutor') return 'coadjutor_emeritus'
+  if (role === 'archbishop') return 'archbishop_emeritus'
+  if (role === 'ordinary' || role === 'diocesan_bishop' || role === 'bishop') return 'bishop_emeritus'
+  return null
+}
+
 export function isElectRole(role: string | null | undefined): boolean {
   return !!role && ELECT_ROLES.includes(role)
 }

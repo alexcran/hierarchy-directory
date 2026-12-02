@@ -4,6 +4,7 @@ import { CrmListPanelLayout } from '@/components/admin/CrmListPanelLayout'
 import { useSelectedParam } from '@/hooks/useSelectedParam'
 import { ReviewDetailPanel } from './ReviewDetailPanel'
 import type { ReviewRow, ReviewsListResponse } from './types'
+import { getResearch } from '@/lib/research/types'
 
 const STATUS_OPTIONS = ['PENDING', 'APPROVED', 'REJECTED', 'DEFERRED', 'ALL'] as const
 const TYPE_OPTIONS = ['FIELD_DISCREPANCY', 'MISSING_DATA', 'RELATIONSHIP_DISCREPANCY', 'SUGGESTED_NEW_ENTITY', 'DATA_INTEGRITY'] as const
@@ -35,6 +36,11 @@ function summarize(review: ReviewRow): string {
   if (review.reviewType === 'SUGGESTED_NEW_ENTITY') {
     const data = review.suggestedData as { name?: string } | null
     return `New ${review.entityType.toLowerCase()}: ${data?.name ?? 'unnamed'}`
+  }
+  const research = getResearch(review.suggestedData)
+  if (research) {
+    const text = `${research.fix ? 'Fix ready' : 'Researched'}: ${research.summary}`
+    return text.length > 120 ? `${text.slice(0, 120)}…` : text
   }
   if (review.field) {
     return `${review.field}: ${review.currentValue ?? '—'} → ${review.suggestedValue ?? '—'}`
