@@ -5,6 +5,8 @@ export interface ReviewRow {
   entityId: string | null
   entityName: string | null
   entityHref: string | null
+  /** Bishop whose record this review concerns, for the inline record editor */
+  entityPersonId: string | null
   field: string | null
   currentValue: string | null
   suggestedValue: string | null

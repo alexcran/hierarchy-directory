@@ -6,6 +6,9 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PanelCloseButton } from '@/components/admin/PanelCloseButton'
 import { useScrolledPast } from '@/hooks/useScrolledPast'
 import type { ReviewRow, ReviewsListResponse } from './types'
+import { getResearch, type ReviewFix, type ReviewResearch } from '@/lib/research/types'
+import { ReviewResearchSection } from './ReviewResearchSection'
+import { ReviewRecordEditor } from './ReviewRecordEditor'
 
 interface Props {
   review: ReviewRow
@@ -41,6 +44,25 @@ export function ReviewDetailPanel({ review, onClose, onChanged, onAdvance }: Pro
   const [batchBusy, setBatchBusy] = useState(false)
   const { scrolled, onScroll } = useScrolledPast()
   const undecidedCount = batchSiblings?.filter((s) => s.status === 'PENDING' || s.status === 'DEFERRED').length ?? 0
+  const [research, setResearch] = useState<ReviewResearch | null>(() => getResearch(review.suggestedData))
+  const [fixDraft, setFixDraft] = useState<ReviewFix | null>(() => getResearch(review.suggestedData)?.fix ?? null)
+  const canResearch = !!review.entityPersonId && (review.reviewType === 'DATA_INTEGRITY' || review.reviewType === 'RELATIONSHIP_DISCREPANCY')
+  const decided = review.status === 'APPROVED' || review.status === 'REJECTED'
+  const fixPending = !!fixDraft && !research?.appliedAt &&
+    (fixDraft.updates.some((u) => u.include) || fixDraft.creates.some((c) => c.include))
+
+  useEffect(() => {
+    const stored = getResearch(review.suggestedData)
+    setResearch(stored)
+    setFixDraft(stored?.fix ?? null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when switching reviews
+  }, [review.id])
+
+  function handleResearched(next: ReviewResearch) {
+    setResearch(next)
+    setFixDraft(next.fix)
+    onChanged()
+  }
 
   useEffect(() => {
     setReviewerNotes(review.reviewerNotes ?? '')
@@ -62,11 +84,15 @@ export function ReviewDetailPanel({ review, onClose, onChanged, onAdvance }: Pro
       const res = await fetch(`/api/admin/reviews/${review.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus, reviewerNotes: reviewerNotes || null }),
+        body: JSON.stringify({
+          status: nextStatus,
+          reviewerNotes: reviewerNotes || null,
+          ...(nextStatus === 'APPROVED' && fixDraft ? { fix: fixDraft } : {}),
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Failed to update review')
-      showToast(`Review ${nextStatus.toLowerCase()}`, 'success')
+      showToast(nextStatus === 'APPROVED' && fixPending ? 'Fix applied and review approved' : `Review ${nextStatus.toLowerCase()}`, 'success')
       onChanged()
       onAdvance()
     } catch (err) {
@@ -156,6 +182,21 @@ export function ReviewDetailPanel({ review, onClose, onChanged, onAdvance }: Pro
           <p className="font-body text-sm text-text-primary whitespace-pre-wrap">{review.agentNotes}</p>
         </div>
 
+        {canResearch && (
+          <ReviewResearchSection
+            reviewId={review.id}
+            research={research}
+            fix={fixDraft}
+            onFixChange={setFixDraft}
+            onResearched={handleResearched}
+            editable={!decided}
+          />
+        )}
+
+        {review.entityPersonId && !decided && (
+          <ReviewRecordEditor personId={review.entityPersonId} defaultOpen={!!research && !research.fix} />
+        )}
+
         {batchSiblings && batchSiblings.length > 1 && (
           <div className="border border-border rounded-lg overflow-hidden">
             <div className="px-4 py-2.5 bg-surface border-b border-border font-body text-xs font-semibold text-text-secondary">
@@ -187,7 +228,7 @@ export function ReviewDetailPanel({ review, onClose, onChanged, onAdvance }: Pro
       <div className="absolute bottom-0 left-0 right-0 z-10 bg-white border-t border-border px-6 py-4 space-y-3">
         <div className="flex gap-3">
           <button onClick={() => act('APPROVED')} disabled={status === 'saving'} className={`${buttonBase} bg-burgundy text-white hover:bg-burgundy/90`}>
-            Approve
+            {fixPending ? 'Apply fix & approve' : 'Approve'}
           </button>
           <button onClick={() => act('REJECTED')} disabled={status === 'saving'} className={`${buttonBase} border border-border text-text-secondary hover:text-text-primary hover:bg-surface`}>
             Reject

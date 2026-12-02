@@ -25,7 +25,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json(review)
     }
 
-    const { reviewUpdate } = await applyReviewApproval(review, status, reviewerNotes)
+    const { reviewUpdate } = await applyReviewApproval(review, status, reviewerNotes, body.fix)
 
     const updated = await prisma.dataReview.update({
       where: { id: params.id },
