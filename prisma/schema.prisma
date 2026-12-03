@@ -200,6 +200,8 @@ model See {
   cathedralLongitude Decimal?  @map("cathedral_longitude") @db.Decimal(9, 6)
   coatOfArmsUrl      String?   @map("coat_of_arms_url") @db.VarChar(500)
   wikidataId         String?   @unique @map("wikidata_id") @db.VarChar(20)
+  // Catholic-Hierarchy diocese code, e.g. "dstlo" (St. Louis), "dxbis" (Congregation for Bishops)
+  catholicHierarchyId String?  @unique @map("catholic_hierarchy_id") @db.VarChar(20)
   patronSaint        String?   @map("patron_saint") @db.VarChar(200)
   cathedralDedication String?  @map("cathedral_dedication") @db.VarChar(200)
   catholicPopulation Int?      @map("catholic_population")

@@ -6,20 +6,36 @@ export interface FixUpdate {
   entityId: string
   /** Human label for the assignment, e.g. "Auxiliary of New York (2001–present)" */
   label: string
-  field: 'isCurrent' | 'endDate' | 'endReason'
+  field: 'isCurrent' | 'endDate' | 'endReason' | 'startDate' | 'installedDate' | 'titularSee' | 'titularArchbishop'
   from: string | null
   to: string
   include: boolean
 }
 
+/** A Reference see to create (or reuse, by CH code) for an assignment outside the covered US sees. */
+export interface FixNewSee {
+  name: string
+  seeType: 'VATICAN_ENTITY' | 'NUNCIATURE' | 'DIOCESE' | 'ARCHDIOCESE' | 'EPARCHY' | 'ARCHEPARCHY' | 'TERRITORIAL_PRELATURE' | 'APOSTOLIC_VICARIATE'
+  /** Catholic-Hierarchy code, e.g. "dxbis" — makes the see reusable across bishops */
+  chCode: string
+}
+
 export interface FixCreateAssignment {
   label: string
   personId: string
+  /** Existing see, or '' when newSee is set */
   seeId: string
   seeName: string
+  newSee?: FixNewSee
   role: string
+  titleOverride?: string | null
   startDate: string
   startReason: string
+  installedDate?: string | null
+  endDate?: string | null
+  endReason?: string | null
+  titularSee?: string | null
+  titularArchbishop?: boolean
   isCurrent: boolean
   include: boolean
 }
@@ -28,6 +44,9 @@ export interface ReviewFix {
   updates: FixUpdate[]
   creates: FixCreateAssignment[]
 }
+
+/** sourceId of the per-bishop career-history reviews filed by scripts/import-career-history.ts */
+export const CAREER_HISTORY_CHECK = 'career-history'
 
 export interface ResearchEvidence {
   source: 'catholic-hierarchy' | 'wikidata'

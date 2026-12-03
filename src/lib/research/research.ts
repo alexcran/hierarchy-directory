@@ -4,7 +4,8 @@ import { EMERITUS_ROLES, toEmeritusRole } from '@/lib/utils/roles'
 import { formatName } from '@/lib/utils/formatName'
 import { formatSeeName, type SeeTypeLike } from '@/lib/utils/formatSeeName'
 import { fetchChRecord, fetchWdRecord, chBishopUrl, type ChEvent, type ChRecord, type WdRecord } from './sources'
-import type { FixCreateAssignment, FixUpdate, ResearchEvidence, ReviewResearch } from './types'
+import { CAREER_HISTORY_CHECK, type FixCreateAssignment, type FixUpdate, type ResearchEvidence, type ReviewResearch } from './types'
+import { researchCareer } from './career'
 
 type Confidence = ReviewResearch['confidence']
 
@@ -144,6 +145,9 @@ const CONFIDENCE_RANK: Record<Confidence, number> = { HIGH: 2, MEDIUM: 1, LOW: 0
 export async function researchReview(review: DataReview): Promise<ReviewResearch> {
   if (!review.entityId || (review.entityType !== 'PERSON' && review.entityType !== 'ASSIGNMENT')) {
     throw new Error('Research is available for bishop and assignment reviews only')
+  }
+  if (review.sourceId === CAREER_HISTORY_CHECK && review.entityType === 'PERSON') {
+    return (await researchCareer(review.entityId)).research
   }
 
   let personId = review.entityId

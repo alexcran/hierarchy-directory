@@ -28,6 +28,7 @@ const EMERITUS_ROLES = ['bishop_emeritus', 'archbishop_emeritus', 'auxiliary_eme
 const label = 'font-body text-xs font-semibold text-text-secondary uppercase tracking-wide'
 const input = 'px-2 py-1 text-sm font-body border border-border rounded-md bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-burgundy/30 focus:border-burgundy disabled:bg-surface disabled:text-text-tertiary'
 const pretty = (s: string) => s.replace(/_/g, ' ')
+const DATE_FIELD_LABEL: Record<string, string> = { endDate: 'End date', startDate: 'Appointed', installedDate: 'Installed' }
 
 export function ReviewResearchSection({ reviewId, research, fix, onFixChange, onResearched, editable }: Props) {
   const [busy, setBusy] = useState(false)
@@ -118,13 +119,20 @@ export function ReviewResearchSection({ reviewId, research, fix, onFixChange, on
                     <label key={i} className="flex items-center gap-3 font-body text-sm text-text-primary">
                       <input type="checkbox" checked={u.include} disabled={locked} onChange={(e) => setUpdate(i, { include: e.target.checked })} />
                       {u.field === 'isCurrent' && <span>Mark as no longer current</span>}
-                      {u.field === 'endDate' && (
+                      {(u.field === 'endDate' || u.field === 'startDate' || u.field === 'installedDate') && (
                         <>
-                          <span className="w-24">End date</span>
+                          <span className="w-24">{DATE_FIELD_LABEL[u.field]}</span>
                           <input type="date" value={u.to} disabled={locked || !u.include} onChange={(e) => setUpdate(i, { to: e.target.value })} className={input} />
                           {u.from && <span className="text-xs text-text-tertiary">was {u.from}</span>}
                         </>
                       )}
+                      {u.field === 'titularSee' && (
+                        <>
+                          <span className="w-24">Titular see</span>
+                          <input type="text" value={u.to} disabled={locked || !u.include} onChange={(e) => setUpdate(i, { to: e.target.value })} className={input} />
+                        </>
+                      )}
+                      {u.field === 'titularArchbishop' && <span>Titular Archbishop (personal rank)</span>}
                       {u.field === 'endReason' && (
                         <>
                           <span className="w-24">End reason</span>
@@ -139,21 +147,56 @@ export function ReviewResearchSection({ reviewId, research, fix, onFixChange, on
                 })}
               </div>
             ))}
-            {fix.creates.map((c, i) => (
-              <div key={i} className="px-4 py-3 space-y-2">
-                <label className="flex items-center gap-3 font-body text-sm font-semibold text-text-primary">
-                  <input type="checkbox" checked={c.include} disabled={locked} onChange={(e) => setCreate(i, { include: e.target.checked })} />
-                  Add emeritus assignment · {c.seeName}
-                </label>
-                <div className="flex flex-wrap items-center gap-3 pl-7 font-body text-sm text-text-primary">
-                  <select value={c.role} disabled={locked || !c.include} onChange={(e) => setCreate(i, { role: e.target.value })} className={input}>
-                    {Array.from(new Set([c.role, ...EMERITUS_ROLES])).map((r) => <option key={r} value={r}>{pretty(r)}</option>)}
-                  </select>
-                  <span>from</span>
-                  <input type="date" value={c.startDate} disabled={locked || !c.include} onChange={(e) => setCreate(i, { startDate: e.target.value })} className={input} />
+            {fix.creates.map((c, i) => {
+              const emeritus = c.role.endsWith('_emeritus')
+              const off = locked || !c.include
+              return (
+                <div key={i} className="px-4 py-3 space-y-2">
+                  <label className="flex items-start gap-3 font-body text-sm font-semibold text-text-primary">
+                    <input type="checkbox" className="mt-1" checked={c.include} disabled={locked} onChange={(e) => setCreate(i, { include: e.target.checked })} />
+                    <span>
+                      {emeritus ? `Add emeritus assignment · ${c.seeName}` : `Add ${c.label}`}
+                      {c.newSee && (
+                        <span className="block font-normal text-xs text-text-tertiary">
+                          Creates reference record “{c.newSee.name}” ({pretty(c.newSee.seeType).toLowerCase()}) — not listed as a diocese on the site
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3 pl-7 font-body text-sm text-text-primary">
+                    {emeritus && (
+                      <select value={c.role} disabled={off} onChange={(e) => setCreate(i, { role: e.target.value })} className={input}>
+                        {Array.from(new Set([c.role, ...EMERITUS_ROLES])).map((r) => <option key={r} value={r}>{pretty(r)}</option>)}
+                      </select>
+                    )}
+                    <span>from</span>
+                    <input type="date" value={c.startDate} disabled={off} onChange={(e) => setCreate(i, { startDate: e.target.value })} className={input} />
+                    {!emeritus && (
+                      <>
+                        <span>to</span>
+                        <input type="date" value={c.endDate ?? ''} disabled={off} onChange={(e) => setCreate(i, { endDate: e.target.value || null, isCurrent: !e.target.value })} className={input} />
+                        {!c.endDate && <span className="text-xs text-text-tertiary">current</span>}
+                      </>
+                    )}
+                  </div>
+                  {!emeritus && c.endDate && (
+                    <div className="flex flex-wrap items-center gap-3 pl-7 font-body text-sm text-text-primary">
+                      <span>Ended</span>
+                      <select value={c.endReason ?? ''} disabled={off} onChange={(e) => setCreate(i, { endReason: e.target.value || null })} className={input}>
+                        <option value="">—</option>
+                        {Array.from(new Set([...(c.endReason ? [c.endReason] : []), ...END_REASONS])).map((r) => <option key={r} value={r}>{pretty(r)}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  {!emeritus && c.titularSee !== undefined && c.titularSee !== null && (
+                    <div className="flex flex-wrap items-center gap-3 pl-7 font-body text-sm text-text-primary">
+                      <span>Titular see</span>
+                      <input type="text" value={c.titularSee} disabled={off} onChange={(e) => setCreate(i, { titularSee: e.target.value })} className={input} />
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}

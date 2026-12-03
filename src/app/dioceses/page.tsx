@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 export default async function DiocesesPage() {
   const sees = await prisma.see.findMany({
-    where: { dateSuppressed: null },
+    where: { dateSuppressed: null, scope: 'COVERED' },
     orderBy: { name: 'asc' },
     select: {
       id: true,

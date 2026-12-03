@@ -5,6 +5,8 @@ import { useSelectedParam } from '@/hooks/useSelectedParam'
 import { ReviewDetailPanel } from './ReviewDetailPanel'
 import type { ReviewRow, ReviewsListResponse } from './types'
 import { getResearch } from '@/lib/research/types'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/Toast'
 
 const STATUS_OPTIONS = ['PENDING', 'APPROVED', 'REJECTED', 'DEFERRED', 'ALL'] as const
 const TYPE_OPTIONS = ['FIELD_DISCREPANCY', 'MISSING_DATA', 'RELATIONSHIP_DISCREPANCY', 'SUGGESTED_NEW_ENTITY', 'DATA_INTEGRITY'] as const
@@ -59,6 +61,9 @@ export function PendingReviewsBoard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [confirmBulk, setConfirmBulk] = useState(false)
+  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null)
+  const { showToast } = useToast()
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -88,6 +93,34 @@ export function PendingReviewsBoard() {
 
   function refresh() {
     setRefreshKey((k) => k + 1)
+  }
+
+  // Bulk approval is offered only for high-confidence pending reviews. One request
+  // per review (each applies its own fix), so a long run can't hit a server timeout.
+  const canBulkApprove = status === 'PENDING' && confidence === 'HIGH' && reviews.length > 0
+  async function approveAllShown() {
+    const ids = reviews.map((r) => r.id)
+    let failed = 0
+    setBulk({ done: 0, total: ids.length })
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i]
+      try {
+        const res = await fetch(`/api/admin/reviews/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'APPROVED', reviewerNotes: 'Bulk-approved (high confidence)' }),
+        })
+        if (!res.ok) failed++
+      } catch {
+        failed++
+      }
+      setBulk({ done: i + 1, total: ids.length })
+    }
+    setBulk(null)
+    setConfirmBulk(false)
+    showToast(failed ? `Approved ${ids.length - failed}; ${failed} failed — they're still in the list` : `Approved ${ids.length} reviews`, failed ? 'error' : 'success')
+    setSelected(null)
+    refresh()
   }
 
   // Like email triage: after a single approve/reject/defer, jump straight to
@@ -120,8 +153,30 @@ export function PendingReviewsBoard() {
       </div>
 
       {!loading && !error && (
-        <p className="font-body text-xs text-text-tertiary">{total} review{total === 1 ? '' : 's'}</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-body text-xs text-text-tertiary">
+            {total} review{total === 1 ? '' : 's'}{total > reviews.length ? ` · showing ${reviews.length}` : ''}
+          </p>
+          {canBulkApprove && (
+            <button onClick={() => setConfirmBulk(true)} className="text-xs font-body font-semibold text-burgundy hover:underline">
+              Approve all {reviews.length} shown
+            </button>
+          )}
+        </div>
       )}
+      <ConfirmDialog
+        open={confirmBulk}
+        title={`Approve ${reviews.length} high-confidence reviews?`}
+        message={
+          bulk
+            ? `Approving… ${bulk.done} of ${bulk.total}`
+            : `Each review's proposed fix is applied as researched, without your edits. Reviews you haven't opened are included — spot-check a few first.`
+        }
+        confirmLabel="Approve all"
+        busy={!!bulk}
+        onConfirm={approveAllShown}
+        onCancel={() => setConfirmBulk(false)}
+      />
 
       <div className="bg-white border border-border rounded-xl overflow-hidden">
         {loading ? (

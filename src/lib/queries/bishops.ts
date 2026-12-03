@@ -4,7 +4,7 @@ import { formatSeeName, type SeeTypeLike, ARCHBISHOP_TIER_SEE_TYPES } from '@/li
 import { formatName } from '@/lib/utils/formatName'
 import { computeStyleOfAddress } from '@/lib/utils/styleOfAddress'
 import { isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
-import { EMERITUS_ROLES, ORDINARY_ROLES, isElectRole } from '@/lib/utils/roles'
+import { EMERITUS_ROLES, ORDINARY_ROLES, isElectRole, pickCurrentAssignment } from '@/lib/utils/roles'
 import { buildPersonNameSearchWhere } from '@/lib/utils/personSearch'
 
 // ─── Filter types ─────────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ const listInclude = {
     where: { isCurrent: true } as Prisma.AssignmentWhereInput,
     include: {
       see: {
-        select: { id: true, slug: true, name: true, seeType: true, namePrefixOverride: true },
+        select: { id: true, slug: true, name: true, seeType: true, namePrefixOverride: true, scope: true },
       },
     },
     orderBy: [{ installedDate: 'desc' }, { startDate: 'desc' }] as Prisma.AssignmentOrderByWithRelationInput[],
@@ -299,7 +299,7 @@ function statusLabel(status: BishopListItem['status']): string {
 }
 
 function toListItem(p: ListRaw): BishopListItem {
-  const asgn = p.assignments[0] ?? null
+  const asgn = pickCurrentAssignment(p.assignments) ?? p.assignments[0] ?? null
   const cons = p.consecrations[0] ?? null
   const isCardinal = isCurrentCardinal(p)
   const laicized = isLaicized(p)
@@ -576,7 +576,7 @@ export async function getBishopBySlug(slug: string): Promise<BishopDetail | null
     include: detailInclude,
   })
   if (!person) return null
-  const currentAssignment = person.assignments.find(a => a.isCurrent && a.role !== 'apostolic_administrator') ?? null
+  const currentAssignment = pickCurrentAssignment(person.assignments)
   const laicized = isLaicized(person)
   const hasPastCons = person.consecrations.some(c => c.date <= new Date())
   const isPriestElect = isElectRole(currentAssignment?.role) && !hasPastCons

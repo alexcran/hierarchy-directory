@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma'
-import { EPISCOPAL_APPOINTMENT_ROLES } from '@/lib/utils/roles'
+import { EPISCOPAL_APPOINTMENT_WHERE } from '@/lib/utils/roles'
 import { elevatedByPopeFor } from '@/lib/utils/papalReigns'
 
 /**
@@ -8,7 +8,7 @@ import { elevatedByPopeFor } from '@/lib/utils/papalReigns'
  */
 export async function recomputeElevatedByPope(personId: string): Promise<void> {
   const first = await prisma.assignment.findFirst({
-    where: { personId, role: { in: EPISCOPAL_APPOINTMENT_ROLES } },
+    where: { personId, ...EPISCOPAL_APPOINTMENT_WHERE },
     orderBy: { startDate: 'asc' },
     select: { appointingPope: true, startDate: true, startReason: true, role: true },
   })
