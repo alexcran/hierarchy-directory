@@ -167,7 +167,9 @@ export async function getDioceseBySlug(slug: string): Promise<DioceseDetail | nu
     where: { slug },
     include: detailInclude,
   })
-  if (!see) return null
+  // Reference sees (Vatican bodies, nunciatures, foreign dioceses) exist only as
+  // assignment targets for career history — no public diocese page.
+  if (!see || see.scope !== 'COVERED') return null
 
   const ROLE_ORDER: Record<string, number> = {
     ordinary: 0, diocesan_bishop: 0, archbishop: 0,

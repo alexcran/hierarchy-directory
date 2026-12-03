@@ -19,6 +19,9 @@ export interface ChEvent {
   title: string
   /** Diocese link texts in the title cell, e.g. ["New York"] */
   sees: string[]
+  /** Diocese links with their CH codes, e.g. [{ name: "New York", code: "dny" }]. Codes starting
+   *  "d2" are titular sees, "d1" Roman title churches, "dx" Vatican bodies. */
+  seeLinks: { name: string; code: string }[]
 }
 
 export interface ChRecord {
@@ -51,11 +54,24 @@ function parseChDate(raw: string): { date: string | null; approximate: boolean }
   return { date: null, approximate: true }
 }
 
+// CH serves some pages as Windows-1252 ("Sénégal" would otherwise read "S�n�gal").
+async function decodeHtml(res: Response): Promise<string> {
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  const declared = res.headers.get('content-type')?.match(/charset=([\w-]+)/i)?.[1]
+    ?? new TextDecoder('latin1').decode(bytes.slice(0, 2048)).match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1]
+  if (declared && !/utf-?8/i.test(declared)) return new TextDecoder(declared).decode(bytes)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
+}
+
 export async function fetchChRecord(chId: string): Promise<ChRecord> {
   const url = chBishopUrl(chId)
   const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, cache: 'no-store' })
   if (!res.ok) throw new Error(`Catholic-Hierarchy returned HTTP ${res.status}`)
-  const $ = cheerio.load(await res.text())
+  const $ = cheerio.load(await decodeHtml(res))
 
   const events: ChEvent[] = []
   $('table').each((_, table) => {
@@ -72,6 +88,10 @@ export async function fetchChRecord(chId: string): Promise<ChRecord> {
         event: $(cells[2]).text().replace(/\s+/g, ' ').trim(),
         title: titleCell.text().replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim(),
         sees: titleCell.find('a[href*="/diocese/"]').map((___, a) => $(a).text().trim()).get(),
+        seeLinks: titleCell.find('a[href*="/diocese/"]').map((___, a) => ({
+          name: $(a).text().trim(),
+          code: ($(a).attr('href') ?? '').match(/\/diocese\/([^./]+)\.html/)?.[1] ?? '',
+        })).get().filter(l => l.code),
       })
     })
   })

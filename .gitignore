@@ -50,3 +50,4 @@ scripts/logs/
 
 # local dev server logs
 tmp-next-dev*.log
+tmp-*.log

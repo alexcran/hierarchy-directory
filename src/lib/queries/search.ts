@@ -61,7 +61,7 @@ export async function typeaheadSearch(query: string): Promise<TypeaheadResult> {
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     }),
     prisma.see.findMany({
-      where: { name: { contains: q, mode: 'insensitive' } },
+      where: { name: { contains: q, mode: 'insensitive' }, scope: 'COVERED' },
       select: {
         id: true,
         slug: true,

@@ -65,7 +65,7 @@ interface Draft {
   batchId?: string
 }
 
-type SeeRow = { id: string; name: string; seeType: string; namePrefixOverride: string | null; isMetropolitan: boolean }
+type SeeRow = { id: string; name: string; seeType: string; namePrefixOverride: string | null; isMetropolitan: boolean; scope?: string }
 type AssignmentRow = {
   id: string
   seeId: string
@@ -243,7 +243,7 @@ function auditPerson(p: {
 
   const stillCurrent = p.assignments.filter(a => a.isCurrent && !closed.has(a.id))
   const activePosts = stillCurrent.filter(a =>
-    !EMERITUS_ROLES.includes(a.role) && a.role !== 'apostolic_administrator' && a.see.seeType !== 'TITULAR_SEE')
+    !EMERITUS_ROLES.includes(a.role) && a.role !== 'apostolic_administrator' && a.see.seeType !== 'TITULAR_SEE' && a.see.scope !== 'REFERENCE')
 
   // 4. More than one active post that the checks above couldn't explain
   if (activePosts.length > 1) {
@@ -307,7 +307,7 @@ function dedupeKey(d: { reviewType: string; entityType: string; entityId: string
 }
 
 async function main() {
-  const seeSelect = { id: true, name: true, seeType: true, namePrefixOverride: true, isMetropolitan: true } as const
+  const seeSelect = { id: true, name: true, seeType: true, namePrefixOverride: true, isMetropolitan: true, scope: true } as const
   const [people, sees, existing] = await Promise.all([
     prisma.person.findMany({
       select: {
@@ -334,7 +334,7 @@ async function main() {
     for (const a of p.assignments) drafts.push(...auditAssignment(name, a))
     drafts.push(...auditPerson({ ...p, name }))
   }
-  for (const s of sees) drafts.push(...auditSee(s))
+  for (const s of sees) if (s.scope !== 'REFERENCE') drafts.push(...auditSee(s))
 
   const seen = new Set(existing.map(dedupeKey))
   const toCreate: Draft[] = []

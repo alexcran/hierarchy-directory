@@ -13,7 +13,7 @@ import { formatSeeName } from '@/lib/utils/formatSeeName'
 import { formatAssignmentTitle, formatRoleTitle, formatTitularTitle } from '@/lib/utils/formatTitle'
 import { computeStyleOfAddress, getStyleOfAddressColor } from '@/lib/utils/styleOfAddress'
 import { formatCardinalateEndReason, formatLaicizationReason, isCurrentCardinal, isLaicized } from '@/lib/utils/personStatus'
-import { EMERITUS_ROLES, convertElectRole, isElectRole } from '@/lib/utils/roles'
+import { EMERITUS_ROLES, convertElectRole, isElectRole, pickCurrentAssignment } from '@/lib/utils/roles'
 import { effectiveAppointingPope, getPopeForDate } from '@/lib/utils/papalReigns'
 
 export const dynamic = 'force-dynamic'
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
   const laicized = isLaicized(bishop)
   const isCardinal = isCurrentCardinal(bishop) && !laicized
-  const currentAsgn = bishop.assignments.find(a => a.isCurrent && a.role !== 'apostolic_administrator') ?? null
+  const currentAsgn = pickCurrentAssignment(bishop.assignments)
   const currentSeeName = currentAsgn
     ? formatSeeName(currentAsgn.see.name, currentAsgn.see.seeType, currentAsgn.see.namePrefixOverride)
     : null
@@ -419,7 +419,7 @@ export default async function BishopDetailPage({ params }: { params: { slug: str
   const bishop = await getBishopBySlug(params.slug)
   if (!bishop) notFound()
   const lineage = await getBishopLineage(bishop.id)
-  const currentAsgn = bishop.assignments.find(a => a.isCurrent && a.role !== 'apostolic_administrator') ?? null
+  const currentAsgn = pickCurrentAssignment(bishop.assignments)
   const laicized = isLaicized(bishop)
   const isCardinal = isCurrentCardinal(bishop) && !laicized
 

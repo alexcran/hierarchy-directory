@@ -11,7 +11,7 @@ export async function GET() {
       select: { id: true, name: true, type: true },
     }),
     prisma.see.findMany({
-      where: { dateSuppressed: null },
+      where: { dateSuppressed: null, scope: 'COVERED' },
       orderBy: [{ stateRegion: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true, seeType: true, namePrefixOverride: true, stateRegion: true },
     }),

@@ -230,12 +230,17 @@ async function applyResearchFix(stored: ReviewFix, override: unknown): Promise<R
       include: typeof e?.include === 'boolean' ? e.include : u.include,
     }
   })
+  const str = (v: unknown, fallback: string | null | undefined) => (typeof v === 'string' ? v || null : fallback ?? null)
   const creates: FixCreateAssignment[] = stored.creates.map((c, i) => {
     const e = edits.creates?.[i]
     return {
       ...c,
       role: typeof e?.role === 'string' && e.role ? e.role : c.role,
       startDate: typeof e?.startDate === 'string' && e.startDate ? e.startDate : c.startDate,
+      endDate: str(e?.endDate, c.endDate),
+      endReason: str(e?.endReason, c.endReason),
+      titularSee: str(e?.titularSee, c.titularSee),
+      titularArchbishop: typeof e?.titularArchbishop === 'boolean' ? e.titularArchbishop : c.titularArchbishop,
       isCurrent: typeof e?.isCurrent === 'boolean' ? e.isCurrent : c.isCurrent,
       include: typeof e?.include === 'boolean' ? e.include : c.include,
     }
@@ -250,21 +255,56 @@ async function applyResearchFix(stored: ReviewFix, override: unknown): Promise<R
     data[u.field] = coerceFieldValue(kind, u.to)
     dataByAssignment.set(u.entityId, data)
   }
+  const toDate = (v: string | null | undefined, label: string) => {
+    if (!v) return null
+    const d = new Date(v)
+    if (Number.isNaN(d.getTime())) throw new Error(`Invalid ${label}: ${v}`)
+    return d
+  }
   for (const c of creates.filter(x => x.include)) {
-    if (Number.isNaN(new Date(c.startDate).getTime())) throw new Error(`Invalid start date: ${c.startDate}`)
+    toDate(c.startDate, 'start date'); toDate(c.endDate, 'end date'); toDate(c.installedDate, 'installed date')
+    if (!c.seeId && !c.newSee) throw new Error(`No see for "${c.label}"`)
   }
 
   const personIds = new Set(creates.filter(c => c.include).map(c => c.personId))
+  const latinRiteId = creates.some(c => c.include && c.newSee) ? await defaultRiteId() : null
   await prisma.$transaction(async (tx) => {
     for (const [id, data] of Array.from(dataByAssignment.entries())) {
       const updated = await tx.assignment.update({ where: { id }, data: data as Prisma.AssignmentUpdateInput })
       personIds.add(updated.personId)
     }
     for (const c of creates.filter(x => x.include)) {
+      let seeId = c.seeId
+      if (!seeId && c.newSee) {
+        // Reference sees are shared across bishops — reuse by CH code when another review already created it.
+        const existing = await tx.see.findUnique({ where: { catholicHierarchyId: c.newSee.chCode }, select: { id: true } })
+        if (existing) {
+          seeId = existing.id
+        } else {
+          const base = slugify(c.newSee.name) || c.newSee.chCode
+          const taken = await tx.see.findUnique({ where: { slug: base }, select: { id: true } })
+          const created = await tx.see.create({
+            data: {
+              name: c.newSee.name, slug: taken ? `${base}-${c.newSee.chCode}` : base, seeType: c.newSee.seeType,
+              riteId: latinRiteId!, scope: 'REFERENCE', catholicHierarchyId: c.newSee.chCode,
+            },
+          })
+          seeId = created.id
+        }
+      }
+      // Two reviews can propose the same assignment (e.g. an emeritus record); don't create it twice.
+      const duplicate = await tx.assignment.findFirst({
+        where: { personId: c.personId, seeId, role: c.role, startDate: new Date(c.startDate) },
+        select: { id: true },
+      })
+      if (duplicate) continue
       await tx.assignment.create({
         data: {
-          personId: c.personId, seeId: c.seeId, role: c.role, startDate: new Date(c.startDate),
-          startReason: c.startReason, isCurrent: c.isCurrent,
+          personId: c.personId, seeId, role: c.role, titleOverride: c.titleOverride ?? null,
+          startDate: new Date(c.startDate), startReason: c.startReason,
+          installedDate: toDate(c.installedDate, 'installed date'), endDate: toDate(c.endDate, 'end date'),
+          endReason: c.endReason ?? null, titularSee: c.titularSee ?? null, titularArchbishop: c.titularArchbishop ?? false,
+          isCurrent: c.endDate ? false : c.isCurrent,
         },
       })
     }

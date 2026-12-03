@@ -19,7 +19,12 @@ export function formatAssignmentTitle(a: {
   const seeName = formatSeeName(a.see.name, a.see.seeType, a.see.namePrefixOverride)
   const role = formatRoleTitle(a.role.replace(/_emeritus$/, ''), seeName, a.see.seeType)
   const emeritus = a.role.endsWith('_emeritus') ? ' Emeritus' : ''
-  if (ROLES_WITH_SEE_IN_TITLE.has(a.role)) return role
+  if (ROLES_WITH_SEE_IN_TITLE.has(a.role)) {
+    // Vatican bodies read with "the": "President of the Pontifical Ecclesiastical Academy"
+    return a.see.seeType === 'VATICAN_ENTITY'
+      ? role.replace(` of ${seeName}`, ` of the ${a.see.name.replace(/^the /i, '')}`)
+      : role
+  }
   switch (a.see.seeType) {
     case 'NUNCIATURE':
       return `${role}${emeritus} to ${a.see.name}`

@@ -1,7 +1,7 @@
 /**
  * Backfills Person.elevatedByPope (migration 20261201120000_add_elevated_by_pope)
  * from each person's earliest episcopal appointment — the earliest Assignment
- * by startDate among EPISCOPAL_APPOINTMENT_ROLES. Uses that assignment's
+ * by startDate among episcopal roles or posts with a titular see. Uses that assignment's
  * appointingPope when set by hand, otherwise the pope reigning on its start date.
  *
  * Safe to re-run; the admin API keeps the value current afterwards via
@@ -13,7 +13,7 @@
 import './load-env'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { EPISCOPAL_APPOINTMENT_ROLES } from '../src/lib/utils/roles'
+import { EPISCOPAL_APPOINTMENT_WHERE } from '../src/lib/utils/roles'
 import { elevatedByPopeFor } from '../src/lib/utils/papalReigns'
 
 const adapter = new PrismaPg(process.env.DATABASE_URL!)
@@ -28,7 +28,7 @@ async function main() {
       lastName: true,
       elevatedByPope: true,
       assignments: {
-        where: { role: { in: EPISCOPAL_APPOINTMENT_ROLES } },
+        where: EPISCOPAL_APPOINTMENT_WHERE,
         orderBy: { startDate: 'asc' },
         take: 1,
         select: { appointingPope: true, startDate: true, startReason: true, role: true },

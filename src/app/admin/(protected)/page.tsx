@@ -78,7 +78,7 @@ export default async function AdminDashboardPage() {
     seeUnverified, seePartiallyVerified, seeVerified,
   ] = await Promise.all([
     prisma.person.count(),
-    prisma.see.count(),
+    prisma.see.count({ where: { scope: 'COVERED' } }),
     prisma.person.count({ where: { portraitUrl: { not: null } } }),
     prisma.person.findMany({
       orderBy: { updatedAt: 'desc' },
